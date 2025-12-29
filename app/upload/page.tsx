@@ -456,13 +456,34 @@ export default function UploadPage() {
                 <span className="text-sm text-muted-foreground">From your gallery</span>
               </div>
             </button>
-          <button onClick={() => { setCaptureMethod("gps") setStep("gps-validating") // 🔥 MOBILE: open camera FIRST 
-          if (isMobile) { cameraInputRef.current?.click() 
-            // GPS runs in background (non-blocking) 
-          requestGPS().then((gps) => { setGpsLocation(gps) setStep("detecting") }) 
-          return }
-           // 💻 DESKTOP 
-           requestGPS().then((gps) => { setGpsLocation(gps) setStep("gps-capturing") startCameraCapture() }) }} >
+          <button
+  onClick={() => {
+    setCaptureMethod("gps")
+    setStep("gps-validating")
+
+    // 📱 MOBILE FLOW
+    if (isMobile) {
+      // 1️⃣ Open camera picker
+      cameraInputRef.current?.click()
+
+      // 2️⃣ Ask GPS silently (DO NOT change step)
+      requestGPS().then((gps) => {
+        setGpsLocation(gps)
+        console.log("[GPS] Mobile resolved:", gps)
+      })
+
+      return
+    }
+
+    // 💻 DESKTOP FLOW
+    requestGPS().then((gps) => {
+      setGpsLocation(gps)
+      setStep("gps-capturing")
+      startCameraCapture()
+    })
+  }}
+>
+
 
 
 
