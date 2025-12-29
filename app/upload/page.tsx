@@ -441,27 +441,23 @@ export default function UploadPage() {
 
             <button
   onClick={async () => {
-    setCaptureMethod("gps")
-    setStep("gps-validating")
+  setCaptureMethod("gps")
+  setStep("gps-validating")
 
-    // ✅ GPS permission popup happens here
-    const gps = await requestGPS()
+  const gps = await requestGPS()
+  setGpsLocation(gps)
 
-    if (gps) {
-      setGpsLocation(gps)
-    } else {
-      setGpsLocation(null)
-    }
+  if (isMobile) {
+    // 📱 Mobile: use native camera ONLY
+    cameraInputRef.current?.click()
+    return
+  }
 
-    // ✅ camera always opens (GPS never blocks)
-    setStep("gps-capturing")
+  // 💻 Desktop: open live camera
+  setStep("gps-capturing")
+  await startCameraCapture()
+}}
 
-    if (isMobile) {
-      cameraInputRef.current?.click()
-    } else {
-      await startCameraCapture()
-    }
-  }}
 >
 
 
@@ -538,6 +534,7 @@ export default function UploadPage() {
   }}
 />
 
+
           </div>
         )}
 
@@ -558,7 +555,7 @@ export default function UploadPage() {
         )}
 
         {/* Step 2: GPS Camera Capture */}
-        {step === "gps-capturing" && (
+        {step === "gps-capturing"  && !isMobile && (
           <div className="space-y-6">
             <div className="text-center space-y-3">
               {locationValidation?.isValid && (
