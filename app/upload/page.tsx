@@ -110,20 +110,54 @@ export default function UploadPage() {
   const [recyclingLocations, setRecyclingLocations] = useState<RecyclingLocation[]>([])
   const [captureMethod, setCaptureMethod] = useState<"gallery" | "gps" | null>(null)
 
- const requestGPS = (): Promise<GpsLocation | null> => { 
- return new Promise((resolve) => {
-   if (!navigator.geolocation) { 
-    console.warn("[GPS] Not supported") 
-    resolve(null) 
-    return }
-     navigator.geolocation.getCurrentPosition( (pos) => { 
-      console.log("[GPS] Permission granted", pos.coords) 
-      resolve({ 
-        latitude: pos.coords.latitude, 
-        longitude: pos.coords.longitude, 
-        accuracy: pos.coords.accuracy, 
-        isValidated: true, }) },
-         (err) => { console.warn("[GPS] Permission denied", err.message) resolve(null) }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0, } ) }) }
+ const requestGPS = (): Promise<GpsLocation | null> => {
+  return new Promise((resolve) => {
+    if (!navigator.geolocation) {
+      resolve(null)
+      return
+    }
+
+    let settled = false
+
+    // 🔐 SAFETY TIMEOUT
+    const fallback = setTimeout(() => {
+      if (!settled) {
+        settled = true
+        console.warn("[GPS] Fallback timeout")
+        resolve(null)
+      }
+    }, 3000)
+
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        if (settled) return
+        settled = true
+        clearTimeout(fallback)
+
+        resolve({
+          latitude: pos.coords.latitude,
+          longitude: pos.coords.longitude,
+          accuracy: pos.coords.accuracy,
+          isValidated: true,
+        })
+      },
+      (err) => {
+        if (settled) return
+        settled = true
+        clearTimeout(fallback)
+
+        console.warn("[GPS] Error:", err.message)
+        resolve(null)
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 2000,
+        maximumAge: 0,
+      }
+    )
+  })
+}
+
 
 
  const captureGpsLocation = async () => {
