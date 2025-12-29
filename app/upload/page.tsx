@@ -110,55 +110,20 @@ export default function UploadPage() {
   const [recyclingLocations, setRecyclingLocations] = useState<RecyclingLocation[]>([])
   const [captureMethod, setCaptureMethod] = useState<"gallery" | "gps" | null>(null)
 
-  const requestGPS = (): Promise<GpsLocation | null> => {
-  return new Promise((resolve) => {
-    if (!navigator.geolocation) {
-      console.warn("[GPS] Not supported")
-      resolve(null)
-      return
-    }
-
-    let resolved = false
-
-    // ⏱️ FAILSAFE TIMER (CRITICAL)
-    const timeout = setTimeout(() => {
-      if (!resolved) {
-        console.warn("[GPS] Timeout fallback")
-        resolved = true
-        resolve(null)
-      }
-    }, 3000)
-
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        if (resolved) return
-        resolved = true
-        clearTimeout(timeout)
-
-        resolve({
-          latitude: pos.coords.latitude,
-          longitude: pos.coords.longitude,
-          accuracy: pos.coords.accuracy,
-          isValidated: true,
-        })
-      },
-      (err) => {
-        if (resolved) return
-        resolved = true
-        clearTimeout(timeout)
-
-        console.warn("[GPS] Error:", err.message)
-        resolve(null)
-      },
-      {
-        enableHighAccuracy: true,
-        timeout: 2000,
-        maximumAge: 0,
-      }
-    )
-  })
-}
-
+ const requestGPS = (): Promise<GpsLocation | null> => { 
+ return new Promise((resolve) => {
+   if (!navigator.geolocation) { 
+    console.warn("[GPS] Not supported") 
+    resolve(null) 
+    return }
+     navigator.geolocation.getCurrentPosition( (pos) => { 
+      console.log("[GPS] Permission granted", pos.coords) 
+      resolve({ 
+        latitude: pos.coords.latitude, 
+        longitude: pos.coords.longitude, 
+        accuracy: pos.coords.accuracy, 
+        isValidated: true, }) },
+         (err) => { console.warn("[GPS] Permission denied", err.message) resolve(null) }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0, } ) }) }
 
 
  const captureGpsLocation = async () => {
@@ -457,32 +422,13 @@ export default function UploadPage() {
                 <span className="text-sm text-muted-foreground">From your gallery</span>
               </div>
             </button>
-          <button
-            onClick={() => {
-  setCaptureMethod("gps")
-  setStep("gps-validating")
-
-  if (isMobile) {
-    // 📸 OPEN CAMERA IMMEDIATELY
-    cameraInputRef.current?.click()
-
-    // 📍 GPS IN BACKGROUND
-    requestGPS().then((gps) => {
-      setGpsLocation(gps)
-    })
-
-    return
-  }
-
-  // 💻 Desktop flow
-  requestGPS().then((gps) => {
-    setGpsLocation(gps)
-    setStep("gps-capturing")
-    startCameraCapture()
-  })
-}}
-
->
+          <button onClick={() => { setCaptureMethod("gps") setStep("gps-validating") // 🔥 MOBILE: open camera FIRST 
+          if (isMobile) { cameraInputRef.current?.click() 
+            // GPS runs in background (non-blocking) 
+          requestGPS().then((gps) => { setGpsLocation(gps) setStep("detecting") }) 
+          return }
+           // 💻 DESKTOP 
+           requestGPS().then((gps) => { setGpsLocation(gps) setStep("gps-capturing") startCameraCapture() }) }} >
 
 
 
