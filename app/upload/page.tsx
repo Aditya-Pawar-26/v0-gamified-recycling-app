@@ -118,9 +118,23 @@ export default function UploadPage() {
       return
     }
 
+    let resolved = false
+
+    // ⏱️ FAILSAFE TIMER (CRITICAL)
+    const timeout = setTimeout(() => {
+      if (!resolved) {
+        console.warn("[GPS] Timeout fallback")
+        resolved = true
+        resolve(null)
+      }
+    }, 3000)
+
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        console.log("[GPS] Permission granted", pos.coords)
+        if (resolved) return
+        resolved = true
+        clearTimeout(timeout)
+
         resolve({
           latitude: pos.coords.latitude,
           longitude: pos.coords.longitude,
@@ -129,17 +143,22 @@ export default function UploadPage() {
         })
       },
       (err) => {
-        console.warn("[GPS] Permission denied", err.message)
+        if (resolved) return
+        resolved = true
+        clearTimeout(timeout)
+
+        console.warn("[GPS] Error:", err.message)
         resolve(null)
       },
       {
         enableHighAccuracy: true,
-        timeout: 10000,
+        timeout: 2000,
         maximumAge: 0,
       }
     )
   })
 }
+
 
 
  const captureGpsLocation = async () => {
@@ -443,23 +462,26 @@ export default function UploadPage() {
   setCaptureMethod("gps")
   setStep("gps-validating")
 
-  // 📱 MOBILE FLOW
   if (isMobile) {
+    // 📸 OPEN CAMERA IMMEDIATELY
+    cameraInputRef.current?.click()
+
+    // 📍 GPS IN BACKGROUND
     requestGPS().then((gps) => {
       setGpsLocation(gps)
-      // ⛔ DO NOT set detecting here
-      cameraInputRef.current?.click()
     })
+
     return
   }
 
-  // 💻 DESKTOP FLOW
+  // 💻 Desktop flow
   requestGPS().then((gps) => {
     setGpsLocation(gps)
     setStep("gps-capturing")
     startCameraCapture()
   })
 }}
+
 >
 
 
