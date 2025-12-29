@@ -440,25 +440,32 @@ export default function UploadPage() {
             </button>
 
             <button
-  onClick={async () => {
-  setCaptureMethod("gps")
-  setStep("gps-validating")
+  onClick={() => {
+    setCaptureMethod("gps")
+    setStep("gps-validating")
 
-  const gps = await requestGPS()
-  setGpsLocation(gps)
+    // 🔥 MOBILE: open camera FIRST
+    if (isMobile) {
+      cameraInputRef.current?.click()
 
-  if (isMobile) {
-    // 📱 Mobile: use native camera ONLY
-    cameraInputRef.current?.click()
-    return
-  }
+      // GPS runs in background (non-blocking)
+      requestGPS().then((gps) => {
+        setGpsLocation(gps)
+        setStep("detecting")
+      })
 
-  // 💻 Desktop: open live camera
-  setStep("gps-capturing")
-  await startCameraCapture()
-}}
+      return
+    }
 
+    // 💻 DESKTOP
+    requestGPS().then((gps) => {
+      setGpsLocation(gps)
+      setStep("gps-capturing")
+      startCameraCapture()
+    })
+  }}
 >
+
 
 
 
@@ -533,6 +540,7 @@ export default function UploadPage() {
     }
   }}
 />
+
 
 
           </div>
