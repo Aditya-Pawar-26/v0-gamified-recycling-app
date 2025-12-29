@@ -438,32 +438,28 @@ export default function UploadPage() {
                 <span className="text-sm text-muted-foreground">From your gallery</span>
               </div>
             </button>
+          <button
+            onClick={() => {
+  setCaptureMethod("gps")
+  setStep("gps-validating")
 
-            <button
-  onClick={() => {
-    setCaptureMethod("gps")
-    setStep("gps-validating")
-
-    // 🔥 MOBILE: open camera FIRST
-    if (isMobile) {
-      cameraInputRef.current?.click()
-
-      // GPS runs in background (non-blocking)
-      requestGPS().then((gps) => {
-        setGpsLocation(gps)
-        setStep("detecting")
-      })
-
-      return
-    }
-
-    // 💻 DESKTOP
+  // 📱 MOBILE FLOW
+  if (isMobile) {
     requestGPS().then((gps) => {
       setGpsLocation(gps)
-      setStep("gps-capturing")
-      startCameraCapture()
+      // ⛔ DO NOT set detecting here
+      cameraInputRef.current?.click()
     })
-  }}
+    return
+  }
+
+  // 💻 DESKTOP FLOW
+  requestGPS().then((gps) => {
+    setGpsLocation(gps)
+    setStep("gps-capturing")
+    startCameraCapture()
+  })
+}}
 >
 
 
@@ -536,6 +532,8 @@ export default function UploadPage() {
     const file = event.target.files?.[0]
     if (file) {
       setCaptureMethod("gps")
+        setStep("detecting")   // 🔥 REQUIRED
+
       handleGalleryUpload(file)
     }
   }}
