@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
-import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -38,30 +37,21 @@ export default function OnboardingPage() {
   })
 
   useEffect(() => {
-    const getUser = async () => {
-      const supabase = createClient()
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
-
-      if (!user) {
-        router.push("/auth/login")
-      } else {
-        setUserId(user.id)
-        // Populate form with user data if available
-        setFormData((prev) => ({
-          ...prev,
-          fullName: user.user_metadata?.full_name || "",
-        }))
-      }
+    const userSession = localStorage.getItem("user_session")
+    if (!userSession) {
+      router.push("/auth/login")
+    } else {
+      const session = JSON.parse(userSession)
+      setUserId(session.id)
+      setFormData((prev) => ({
+        ...prev,
+        fullName: session.full_name || session.email?.split("@")[0] || "",
+      }))
     }
-
-    getUser()
   }, [router])
 
   const handleNext = async () => {
     if (currentStep === ONBOARDING_STEPS.length - 1) {
-      // Save profile and redirect to dashboard
       await handleSaveProfile()
     } else {
       setCurrentStep(currentStep + 1)
@@ -74,23 +64,13 @@ export default function OnboardingPage() {
     setIsLoading(true)
 
     try {
-      const supabase = createClient()
-
-      const { error } = await supabase.from("profiles").upsert(
-        {
-          id: userId,
-          full_name: formData.fullName,
-          city: formData.city,
-          bio: formData.bio,
-          avatar_url: formData.avatarUrl,
-          email: "", // Will be filled by auth
-        },
-        { onConflict: "id" },
-      )
-
-      if (error) {
-        console.error("Error saving profile:", error)
-        return
+      const userSession = localStorage.getItem("user_session")
+      if (userSession) {
+        const session = JSON.parse(userSession)
+        session.full_name = formData.fullName
+        session.city = formData.city
+        session.bio = formData.bio
+        localStorage.setItem("user_session", JSON.stringify(session))
       }
 
       router.push("/dashboard")
@@ -159,7 +139,7 @@ export default function OnboardingPage() {
         return (
           <div className="text-center py-8">
             <div className="mb-6 text-5xl">🎉</div>
-            <h2 className="text-2xl font-bold text-foreground mb-2">Welcome to EcoQuest!</h2>
+            <h2 className="text-2xl font-bold text-foreground mb-1">{ONBOARDING_STEPS[currentStep].title}</h2>
             <p className="text-gray-600 mb-4">You're ready to start your recycling journey</p>
             <div className="space-y-2 text-left p-4 bg-green-50 rounded-lg">
               <p className="text-sm text-gray-700">

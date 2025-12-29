@@ -4,7 +4,6 @@ import type React from "react"
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import Link from "next/link"
@@ -23,30 +22,15 @@ export default function SignUpPage() {
     setError(null)
 
     try {
-      const supabase = createClient()
-
-      // Sign up with email and password
-      const { data: authData, error: authError } = await supabase.auth.signUp({
+      const userId = `user_${Date.now()}`
+      const userSession = {
+        id: userId,
         email,
-        password,
-        options: {
-          emailRedirectTo:
-            process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL || `${window.location.origin}/auth/callback`,
-        },
-        data: {
-          full_name: fullName,
-        },
-      })
-
-      if (authError) {
-        setError(authError.message)
-        return
+        full_name: fullName,
       }
+      localStorage.setItem("user_session", JSON.stringify(userSession))
 
-      // Redirect to onboarding
-      if (authData.user) {
-        router.push("/auth/onboarding")
-      }
+      router.push("/auth/onboarding")
     } catch (err) {
       setError("An error occurred. Please try again.")
       console.error(err)
@@ -56,27 +40,7 @@ export default function SignUpPage() {
   }
 
   const handleGoogleSignUp = async () => {
-    setIsLoading(true)
-    setError(null)
-
-    try {
-      const supabase = createClient()
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: {
-          redirectTo: process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL || `${window.location.origin}/auth/callback`,
-        },
-      })
-
-      if (error) {
-        setError(error.message)
-      }
-    } catch (err) {
-      setError("An error occurred. Please try again.")
-      console.error(err)
-    } finally {
-      setIsLoading(false)
-    }
+    setError("Google sign-in is not available in demo mode. Please use email sign-up.")
   }
 
   return (

@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
-import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ProfileCard } from "@/components/profile-card"
@@ -10,7 +9,8 @@ import { QuickActions } from "@/components/quick-actions"
 import { AnalyticsCarousel } from "@/components/analytics-carousel"
 import { CommunityHighlights } from "@/components/community-highlights"
 import { BottomNav } from "@/components/bottom-nav"
-import { LogOut } from "lucide-react"
+import { DesktopSidebar } from "@/components/desktop-sidebar"
+import { LogOut, BarChart3, Zap, Leaf, Calendar, Gift } from "lucide-react"
 
 interface UserProfile {
   id: string
@@ -23,50 +23,87 @@ interface UserProfile {
   weekly_streak?: number
 }
 
+interface Event {
+  id: string
+  title: string
+  reward_multiplier: number
+  start_date: string
+  end_date: string
+}
+
+interface Reward {
+  id: string
+  name: string
+  points_required: number
+  sponsor: string
+}
+
 export default function DashboardPage() {
   const router = useRouter()
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [isAdmin, setIsAdmin] = useState(false)
+  const [currentXP, setCurrentXP] = useState(0)
+  const [adminEvents, setAdminEvents] = useState<Event[]>([])
+  const [adminRewards, setAdminRewards] = useState<Reward[]>([])
 
   useEffect(() => {
     const fetchProfile = async () => {
       try {
-        const supabase = createClient()
-        const {
-          data: { user },
-        } = await supabase.auth.getUser()
+        const userSession = localStorage.getItem("user_session")
 
-        if (!user) {
+        if (!userSession) {
           router.push("/auth/login")
           return
         }
 
-        try {
-          const { data, error: fetchError } = await supabase.from("profiles").select("*").eq("id", user.id).single()
+        const session = JSON.parse(userSession)
 
-          if (!fetchError && data) {
-            setProfile(data)
-            return
+        const adminEmailsEnv = process.env.NEXT_PUBLIC_ADMIN_EMAILS || ""
+        const adminEmails = adminEmailsEnv
+          ? adminEmailsEnv.split(",").map((e) => e.trim())
+          : ["admin@example.com", "admin@ecoquest.com"]
+        const userIsAdmin = adminEmails.includes(session.email || "")
+        setIsAdmin(userIsAdmin)
+
+        const xpKey = `user_xp_${session.id}`
+        const storedXP = Number.parseInt(localStorage.getItem(xpKey) || "0")
+        setCurrentXP(storedXP)
+
+        try {
+          const eventsRes = await fetch("/api/user/events")
+          const eventsData = await eventsRes.json()
+          if (eventsData.success) {
+            setAdminEvents(eventsData.data.slice(0, 3))
           }
-        } catch (dbError) {
-          console.log("[v0] Database fetch failed, using mock data instead")
+        } catch (err) {
+          console.error("[v0] Failed to fetch events:", err)
         }
 
-        // Fallback to mock profile data
+        try {
+          const rewardsRes = await fetch("/api/user/rewards")
+          const rewardsData = await rewardsRes.json()
+          if (rewardsData.success) {
+            setAdminRewards(rewardsData.data.slice(0, 3))
+          }
+        } catch (err) {
+          console.error("[v0] Failed to fetch rewards:", err)
+        }
+
         const mockProfile: UserProfile = {
-          id: user.id,
-          full_name: user.user_metadata?.full_name || "Eco Warrior",
-          avatar_url: user.user_metadata?.avatar_url,
-          level: 5,
-          xp: 320,
+          id: session.id,
+          full_name: session.full_name || session.email?.split("@")[0] || "Eco Warrior",
+          avatar_url: undefined,
+          level: Math.floor(storedXP / 100) + 1,
+          xp: storedXP,
           total_waste_kg: 24.5,
           city: "San Francisco",
           weekly_streak: 12,
         }
         setProfile(mockProfile)
       } catch (err) {
-        console.error(err)
+        console.error("[v0] Dashboard error:", err)
         setError("An error occurred")
       } finally {
         setIsLoading(false)
@@ -78,8 +115,7 @@ export default function DashboardPage() {
 
   const handleLogout = async () => {
     try {
-      const supabase = createClient()
-      await supabase.auth.signOut()
+      localStorage.removeItem("user_session")
       router.push("/auth/login")
     } catch (err) {
       console.error(err)
@@ -88,10 +124,10 @@ export default function DashboardPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-green-50 via-teal-50 to-blue-50 flex items-center justify-center">
+      <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-teal-50 flex items-center justify-center">
         <div className="text-center">
-          <div className="text-4xl mb-4">♻️</div>
-          <p className="text-gray-600">Loading your EcoQuest...</p>
+          <div className="text-5xl mb-4">♻️</div>
+          <p className="text-lg font-medium text-emerald-700">Loading your EcoQuest...</p>
         </div>
       </div>
     )
@@ -99,11 +135,11 @@ export default function DashboardPage() {
 
   if (error || !profile) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-green-50 via-teal-50 to-blue-50 flex items-center justify-center p-4">
-        <Card>
+      <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-teal-50 flex items-center justify-center p-4">
+        <Card className="w-full max-w-md">
           <CardContent className="pt-6">
-            <p className="text-red-600 mb-4">{error || "Failed to load profile"}</p>
-            <Button onClick={() => router.push("/dashboard")} className="w-full">
+            <p className="text-red-600 mb-4 font-medium">{error || "Failed to load profile"}</p>
+            <Button onClick={() => router.push("/dashboard")} className="w-full bg-emerald-600 hover:bg-emerald-700">
               Try Again
             </Button>
           </CardContent>
@@ -113,14 +149,38 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-green-50 via-teal-50 to-blue-50 pb-24 sm:pb-0">
-      {/* Header */}
-      <div className="sticky top-0 z-40 bg-white border-b border-gray-200 shadow-sm">
+    <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-teal-50 pb-24 sm:pb-0 sm:ml-64">
+      <DesktopSidebar />
+
+      <div className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-emerald-100 shadow-sm">
         <div className="max-w-4xl mx-auto px-4 py-4 flex items-center justify-between">
-          <h1 className="text-2xl font-bold text-primary">EcoQuest</h1>
-          <Button onClick={handleLogout} variant="ghost" size="icon" className="text-gray-600 hover:text-foreground">
-            <LogOut className="w-5 h-5" />
-          </Button>
+          <div className="flex items-center gap-3">
+            <div className="text-3xl">♻️</div>
+            <h1 className="text-2xl font-bold bg-gradient-to-r from-emerald-600 to-teal-600 bg-clip-text text-transparent">
+              EcoQuest
+            </h1>
+          </div>
+          <div className="flex items-center gap-2">
+            {isAdmin && (
+              <Button
+                onClick={() => router.push("/admin")}
+                variant="outline"
+                size="sm"
+                className="flex items-center gap-2 border-emerald-300 text-emerald-700 hover:bg-emerald-50"
+              >
+                <BarChart3 className="w-4 h-4" />
+                Admin
+              </Button>
+            )}
+            <Button
+              onClick={handleLogout}
+              variant="ghost"
+              size="icon"
+              className="text-gray-600 hover:bg-red-50 hover:text-red-600"
+            >
+              <LogOut className="w-5 h-5" />
+            </Button>
+          </div>
         </div>
       </div>
 
@@ -129,15 +189,113 @@ export default function DashboardPage() {
         {/* Profile Card */}
         <ProfileCard user={profile} />
 
+        <Card className="bg-gradient-to-br from-emerald-500 via-teal-500 to-emerald-600 text-white border-0 shadow-lg">
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <Zap className="w-6 h-6" />
+                <CardTitle className="text-xl">Your Impact Points</CardTitle>
+              </div>
+              <Button
+                onClick={() => router.push("/rewards")}
+                size="sm"
+                className="bg-white text-emerald-600 hover:bg-gray-100 font-semibold"
+              >
+                View Rewards →
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              <div>
+                <p className="text-emerald-100 text-sm font-medium opacity-90">Total XP Earned</p>
+                <p className="text-4xl font-bold mt-1">{currentXP} XP</p>
+              </div>
+              <div className="bg-white/20 backdrop-blur-sm rounded-xl p-4 border border-white/30">
+                <div className="flex items-center justify-between mb-3">
+                  <p className="text-sm font-medium">Progress to Level {Math.floor(currentXP / 100) + 2}</p>
+                  <p className="text-sm font-bold">{currentXP % 100}/100</p>
+                </div>
+                <div className="w-full bg-white/30 rounded-full h-3 overflow-hidden">
+                  <div
+                    className="bg-white h-3 rounded-full transition-all duration-500"
+                    style={{ width: `${currentXP % 100}%` }}
+                  ></div>
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
         {/* Quick Actions */}
         <QuickActions />
+
+        {/* Featured Events */}
+        {adminEvents.length > 0 && (
+          <Card className="bg-gradient-to-br from-blue-50 to-cyan-50 border-blue-200">
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <Calendar className="w-5 h-5 text-blue-600" />
+                <CardTitle className="text-emerald-900">Featured Events</CardTitle>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-3">
+                {adminEvents.map((event) => (
+                  <div key={event.id} className="p-3 bg-white rounded-lg border border-blue-100">
+                    <div className="flex justify-between items-start">
+                      <div className="flex-1">
+                        <p className="font-semibold text-emerald-900">{event.title}</p>
+                        <p className="text-xs text-gray-600 mt-1">
+                          {event.start_date} to {event.end_date}
+                        </p>
+                      </div>
+                      <span className="bg-blue-100 text-blue-700 px-2 py-1 rounded text-xs font-semibold">
+                        {event.reward_multiplier}x Points
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Featured Rewards */}
+        {adminRewards.length > 0 && (
+          <Card className="bg-gradient-to-br from-purple-50 to-pink-50 border-purple-200">
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <Gift className="w-5 h-5 text-purple-600" />
+                <CardTitle className="text-emerald-900">Top Rewards</CardTitle>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-3">
+                {adminRewards.map((reward) => (
+                  <div key={reward.id} className="p-3 bg-white rounded-lg border border-purple-100">
+                    <div className="flex justify-between items-start">
+                      <div className="flex-1">
+                        <p className="font-semibold text-emerald-900">{reward.name}</p>
+                        <p className="text-xs text-gray-600 mt-1">by {reward.sponsor}</p>
+                      </div>
+                      <span className="bg-purple-100 text-purple-700 px-2 py-1 rounded text-xs font-semibold">
+                        {reward.points_required} pts
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         {/* Analytics Carousel */}
         <AnalyticsCarousel
           userStats={{
             rank: 12,
             city: profile.city || "your city",
-            points_this_month: (profile.xp || 0) * 2,
+            points_this_month: currentXP * 2,
             next_reward_points: 660,
           }}
         />
@@ -145,14 +303,17 @@ export default function DashboardPage() {
         {/* Community Highlights */}
         <CommunityHighlights />
 
-        {/* Coming Soon */}
-        <Card className="border-dashed">
+        <Card className="border-2 border-dashed border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50">
           <CardHeader>
-            <CardTitle className="text-base">Next Features Coming Soon</CardTitle>
+            <div className="flex items-center gap-2">
+              <Leaf className="w-5 h-5 text-emerald-600" />
+              <CardTitle className="text-base text-emerald-900">Your Impact Matters</CardTitle>
+            </div>
           </CardHeader>
           <CardContent>
-            <p className="text-sm text-gray-600">
-              Upload recycling proof, join challenges, and compete on the leaderboard!
+            <p className="text-sm text-emerald-700 font-medium">
+              Every waste item you classify helps build a more sustainable community. Keep earning points, unlocking
+              rewards, and making a difference!
             </p>
           </CardContent>
         </Card>

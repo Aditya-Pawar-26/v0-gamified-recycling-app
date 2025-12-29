@@ -1,5 +1,6 @@
 "use client"
 
+import { useRouter } from "next/navigation"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
@@ -16,12 +17,16 @@ interface ProfileCardProps {
 }
 
 export function ProfileCard({ user }: ProfileCardProps) {
+  const router = useRouter()
   const xpForNextLevel = 1000
   const currentXP = (user.xp || 0) % xpForNextLevel
   const xpProgress = (currentXP / xpForNextLevel) * 100
 
   return (
-    <Card className="bg-gradient-to-br from-green-50 to-teal-50 border-green-200">
+    <Card
+      className="bg-gradient-to-br from-green-50 to-teal-50 border-green-200 cursor-pointer hover:shadow-lg transition-all"
+      onClick={() => router.push("/profile")}
+    >
       <CardContent className="pt-6">
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-center gap-4">

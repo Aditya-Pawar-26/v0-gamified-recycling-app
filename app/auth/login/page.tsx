@@ -1,10 +1,8 @@
 "use client"
 
 import type React from "react"
-
 import { useState } from "react"
-import { useRouter } from "next/navigation"
-import { createClient } from "@/lib/supabase/client"
+import { useRouter } from 'next/navigation'
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import Link from "next/link"
@@ -22,30 +20,32 @@ export default function LoginPage() {
     setError(null)
 
     try {
-      const supabase = createClient()
-
-      const { error } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      })
-
-      if (error) {
-        setError(error.message)
+      if (!email || !password) {
+        setError("Email and password are required")
+        setIsLoading(false)
         return
       }
 
-      // Check if user has completed onboarding
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("*")
-        .eq("id", (await supabase.auth.getUser()).data.user?.id)
-        .single()
-
-      if (profile?.bio && profile?.city) {
-        router.push("/dashboard")
-      } else {
-        router.push("/auth/onboarding")
+      // Simple validation
+      if (password.length < 6) {
+        setError("Password must be at least 6 characters")
+        setIsLoading(false)
+        return
       }
+
+      // Demo: Store session in localStorage
+      localStorage.setItem(
+        "user_session",
+        JSON.stringify({
+          email,
+          id: `user_${Date.now()}`,
+          created_at: new Date().toISOString(),
+        }),
+      )
+
+      // Simulate success
+      await new Promise((resolve) => setTimeout(resolve, 500))
+      router.push("/dashboard")
     } catch (err) {
       setError("An error occurred. Please try again.")
       console.error(err)
@@ -59,20 +59,20 @@ export default function LoginPage() {
     setError(null)
 
     try {
-      const supabase = createClient()
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: {
-          redirectTo: process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL || `${window.location.origin}/auth/callback`,
-        },
-      })
+      // Demo: Use demo account
+      localStorage.setItem(
+        "user_session",
+        JSON.stringify({
+          email: "demo@ecoquest.com",
+          id: `user_${Date.now()}`,
+          created_at: new Date().toISOString(),
+        }),
+      )
 
-      if (error) {
-        setError(error.message)
-      }
+      await new Promise((resolve) => setTimeout(resolve, 500))
+      router.push("/dashboard")
     } catch (err) {
       setError("An error occurred. Please try again.")
-      console.error(err)
     } finally {
       setIsLoading(false)
     }
