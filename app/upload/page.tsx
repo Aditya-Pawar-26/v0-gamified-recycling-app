@@ -110,30 +110,17 @@ export default function UploadPage() {
   const [recyclingLocations, setRecyclingLocations] = useState<RecyclingLocation[]>([])
   const [captureMethod, setCaptureMethod] = useState<"gallery" | "gps" | null>(null)
 
- const requestGPS = (): Promise<GpsLocation | null> => {
+  const requestGPS = (): Promise<GpsLocation | null> => {
   return new Promise((resolve) => {
     if (!navigator.geolocation) {
+      console.warn("[GPS] Not supported")
       resolve(null)
       return
     }
 
-    let settled = false
-
-    // 🔐 SAFETY TIMEOUT
-    const fallback = setTimeout(() => {
-      if (!settled) {
-        settled = true
-        console.warn("[GPS] Fallback timeout")
-        resolve(null)
-      }
-    }, 3000)
-
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        if (settled) return
-        settled = true
-        clearTimeout(fallback)
-
+        console.log("[GPS] Permission granted", pos.coords)
         resolve({
           latitude: pos.coords.latitude,
           longitude: pos.coords.longitude,
@@ -142,22 +129,17 @@ export default function UploadPage() {
         })
       },
       (err) => {
-        if (settled) return
-        settled = true
-        clearTimeout(fallback)
-
-        console.warn("[GPS] Error:", err.message)
+        console.warn("[GPS] Permission denied", err.message)
         resolve(null)
       },
       {
         enableHighAccuracy: true,
-        timeout: 2000,
+        timeout: 10000,
         maximumAge: 0,
       }
     )
   })
 }
-
 
 
  const captureGpsLocation = async () => {
@@ -456,35 +438,31 @@ export default function UploadPage() {
                 <span className="text-sm text-muted-foreground">From your gallery</span>
               </div>
             </button>
-          <button
-  onClick={() => {
+
+            <button
+  onClick={async () => {
     setCaptureMethod("gps")
     setStep("gps-validating")
 
-    // 📱 MOBILE FLOW
-    if (isMobile) {
-      // 1️⃣ Open camera picker
-      cameraInputRef.current?.click()
+    // ✅ GPS permission popup happens here
+    const gps = await requestGPS()
 
-      // 2️⃣ Ask GPS silently (DO NOT change step)
-      requestGPS().then((gps) => {
-        setGpsLocation(gps)
-        console.log("[GPS] Mobile resolved:", gps)
-      })
-
-      return
+    if (gps) {
+      setGpsLocation(gps)
+    } else {
+      setGpsLocation(null)
     }
 
-    // 💻 DESKTOP FLOW
-    requestGPS().then((gps) => {
-      setGpsLocation(gps)
-      setStep("gps-capturing")
-      startCameraCapture()
-    })
+    // ✅ camera always opens (GPS never blocks)
+    setStep("gps-capturing")
+
+    if (isMobile) {
+      cameraInputRef.current?.click()
+    } else {
+      await startCameraCapture()
+    }
   }}
 >
-
-
 
 
 
@@ -555,14 +533,10 @@ export default function UploadPage() {
     const file = event.target.files?.[0]
     if (file) {
       setCaptureMethod("gps")
-        setStep("detecting")   // 🔥 REQUIRED
-
       handleGalleryUpload(file)
     }
   }}
 />
-
-
 
           </div>
         )}
@@ -584,7 +558,7 @@ export default function UploadPage() {
         )}
 
         {/* Step 2: GPS Camera Capture */}
-        {step === "gps-capturing"  && !isMobile && (
+        {step === "gps-capturing" && (
           <div className="space-y-6">
             <div className="text-center space-y-3">
               {locationValidation?.isValid && (
