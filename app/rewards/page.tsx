@@ -41,20 +41,28 @@ const RewardsPage = () => {
     if (userSession) {
       const session = JSON.parse(userSession)
       
-      // Fetch XP and claimed rewards from Supabase
-      const fetchUserProgress = async () => {
-        try {
-          const progressRes = await fetch(`/api/user/progress?email=${encodeURIComponent(session.email)}`)
-          const progressData = await progressRes.json()
-          if (progressData) {
-            setUserXP(progressData.xp || 0)
-            setClaimedRewards(progressData.claimed_rewards || [])
+      // Check localStorage for current session XP first
+      const xpKey = `user_xp_${session.id}`
+      const localXPString = localStorage.getItem(xpKey)
+      if (localXPString) {
+        const localXP = Number.parseInt(localXPString, 10)
+        setUserXP(Number.isNaN(localXP) ? 0 : localXP)
+      } else {
+        // Fall back to Supabase if no local XP
+        const fetchUserProgress = async () => {
+          try {
+            const progressRes = await fetch(`/api/user/progress?email=${encodeURIComponent(session.email)}`)
+            const progressData = await progressRes.json()
+            if (progressData) {
+              setUserXP(progressData.xp || 0)
+              setClaimedRewards(progressData.claimed_rewards || [])
+            }
+          } catch (err) {
+            console.error("[v0] Failed to fetch user progress:", err)
           }
-        } catch (err) {
-          console.error("[v0] Failed to fetch user progress:", err)
         }
+        fetchUserProgress()
       }
-      fetchUserProgress()
     }
 
     fetchRewards()
@@ -70,8 +78,12 @@ const RewardsPage = () => {
     if (userSession) {
       const session = JSON.parse(userSession)
       
+      // Save to localStorage
+      const xpKey = `user_xp_${session.id}`
+      localStorage.setItem(xpKey, String(newXP))
+      
       try {
-        // Update XP in Supabase (subtract the cost)
+        // Try to sync to Supabase
         await fetch("/api/user/progress", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -85,7 +97,8 @@ const RewardsPage = () => {
         const newClaimed = [...claimedRewards, reward.id]
         setClaimedRewards(newClaimed)
       } catch (error) {
-        console.error("[v0] Failed to claim reward:", error)
+        console.error("[v0] Failed to sync reward claim:", error)
+        // Still successful - XP saved locally
       }
     }
   }

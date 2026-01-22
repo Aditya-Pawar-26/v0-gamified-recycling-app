@@ -69,11 +69,12 @@ export async function POST(request: NextRequest) {
     }
 
     // Check if profile exists
-    const { data: existingProfile } = await supabase
+    const { data: existingProfiles } = await supabase
       .from("profiles")
       .select("id, xp")
       .eq("email", email)
-      .single()
+
+    const existingProfile = existingProfiles && existingProfiles.length > 0 ? existingProfiles[0] : null
 
     if (existingProfile) {
       // Update existing profile
@@ -93,14 +94,13 @@ export async function POST(request: NextRequest) {
         .update(updateData)
         .eq("email", email)
         .select()
-        .single()
 
       if (error) {
         console.error("[v0] Profile update error:", error)
         return NextResponse.json({ error: error.message }, { status: 500 })
       }
 
-      return NextResponse.json(data)
+      return NextResponse.json(data && data.length > 0 ? data[0] : { email, ...updateData })
     } else {
       // Create new profile
       const { data, error } = await supabase
@@ -143,17 +143,17 @@ export async function PATCH(request: NextRequest) {
     }
 
     // Get current profile
-    const { data: profile, error: fetchError } = await supabase
+    const { data: profiles, error: fetchError } = await supabase
       .from("profiles")
       .select("id, xp, level")
       .eq("email", email)
-      .single()
 
-    if (fetchError && fetchError.code !== "PGRST116") {
+    if (fetchError) {
       console.error("[v0] Profile fetch error:", fetchError)
       return NextResponse.json({ error: fetchError.message }, { status: 500 })
     }
 
+    const profile = profiles && profiles.length > 0 ? profiles[0] : null
     const currentXp = profile?.xp || 0
     const newXp = currentXp + addXp
     const newLevel = Math.floor(newXp / 100) + 1
@@ -169,32 +169,24 @@ export async function PATCH(request: NextRequest) {
         })
         .eq("email", email)
         .select()
-        .single()
 
       if (error) {
         console.error("[v0] XP update error:", error)
         return NextResponse.json({ error: error.message }, { status: 500 })
       }
 
-      return NextResponse.json(data)
+      return NextResponse.json(data && data.length > 0 ? data[0] : { xp: newXp, level: newLevel })
     } else {
-      // Create new profile with XP
-      const { data, error } = await supabase
-        .from("profiles")
-        .insert({
-          email,
-          xp: newXp,
-          level: newLevel,
-        })
-        .select()
-        .single()
-
-      if (error) {
-        console.error("[v0] Profile create error:", error)
-        return NextResponse.json({ error: error.message }, { status: 500 })
-      }
-
-      return NextResponse.json(data)
+      // Profile doesn't exist yet - just return the calculated values
+      // The profile will be created during onboarding when user data is available
+      return NextResponse.json({
+        email,
+        xp: newXp,
+        level: newLevel,
+        total_waste_kg: 0,
+        weekly_streak: 0,
+        claimed_rewards: [],
+      })
     }
   } catch (error) {
     console.error("[v0] XP add error:", error)
