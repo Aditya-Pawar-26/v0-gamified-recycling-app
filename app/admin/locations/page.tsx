@@ -26,15 +26,12 @@ export default function LocationsPage() {
   const [searchTerm, setSearchTerm] = useState("")
 
   useEffect(() => {
-    const fetchLocations = () => {
+    const fetchLocations = async () => {
       try {
-        // Load from localStorage
-        const stored = localStorage.getItem("admin_locations")
-        if (stored) {
-          const parsed = JSON.parse(stored)
-          if (Array.isArray(parsed)) {
-            setLocations(parsed)
-          }
+        const response = await fetch("/api/admin/locations")
+        const data = await response.json()
+        if (Array.isArray(data)) {
+          setLocations(data)
         }
       } catch (error) {
         console.error("[v0] Failed to fetch locations:", error)
@@ -51,42 +48,44 @@ export default function LocationsPage() {
     return name.toLowerCase().includes(search.toLowerCase())
   })
 
-  const handleAddLocation = (location: Omit<RecyclingLocation, "id">) => {
+  const handleAddLocation = async (location: Omit<RecyclingLocation, "id">) => {
     try {
-      const newLocation: RecyclingLocation = {
-        id: `loc_${Date.now()}`,
-        name: location.name || "",
-        latitude: location.latitude || 0,
-        longitude: location.longitude || 0,
-        radius_meters: location.radius_meters || 100,
-        active: location.active !== false,
+      const response = await fetch("/api/admin/locations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(location),
+      })
+      const newLocation = await response.json()
+      if (newLocation && newLocation.id) {
+        setLocations([newLocation, ...locations])
       }
-      const updatedLocations = [newLocation, ...locations]
-      setLocations(updatedLocations)
-      localStorage.setItem("admin_locations", JSON.stringify(updatedLocations))
       setShowAddModal(false)
     } catch (error) {
       console.error("[v0] Failed to add location:", error)
     }
   }
 
-  const handleToggleActive = (id: string) => {
+  const handleToggleActive = async (id: string) => {
     try {
-      const updatedLocations = locations.map((loc) =>
-        loc.id === id ? { ...loc, active: !loc.active } : loc
-      )
-      setLocations(updatedLocations)
-      localStorage.setItem("admin_locations", JSON.stringify(updatedLocations))
+      const location = locations.find((loc) => loc.id === id)
+      if (!location) return
+      
+      const response = await fetch(`/api/admin/locations/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ active: !location.active }),
+      })
+      const updated = await response.json()
+      setLocations(locations.map((loc) => (loc.id === id ? updated : loc)))
     } catch (error) {
       console.error("[v0] Failed to update location:", error)
     }
   }
 
-  const handleDelete = (id: string) => {
+  const handleDelete = async (id: string) => {
     try {
-      const updatedLocations = locations.filter((loc) => loc.id !== id)
-      setLocations(updatedLocations)
-      localStorage.setItem("admin_locations", JSON.stringify(updatedLocations))
+      await fetch(`/api/admin/locations/${id}`, { method: "DELETE" })
+      setLocations(locations.filter((loc) => loc.id !== id))
     } catch (error) {
       console.error("[v0] Failed to delete location:", error)
     }

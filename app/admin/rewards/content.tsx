@@ -34,32 +34,10 @@ export default function RewardsContent() {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        // Fetch from localStorage instead of mock data
-        const stored = localStorage.getItem("admin_rewards")
-        if (stored) {
-          setRewards(JSON.parse(stored))
-        } else {
-          // Initialize with default data if not exists
-          const defaultRewards = [
-            {
-              id: "1",
-              name: "Eco Bag",
-              description: "Reusable shopping bag",
-              points_required: 50,
-              sponsor: "GreenCorp",
-              stock_count: 25,
-            },
-            {
-              id: "2",
-              name: "Water Bottle",
-              description: "Sustainable water bottle",
-              points_required: 75,
-              sponsor: "EcoLife",
-              stock_count: 15,
-            },
-          ]
-          setRewards(defaultRewards)
-          localStorage.setItem("admin_rewards", JSON.stringify(defaultRewards))
+        const response = await fetch("/api/admin/rewards")
+        const data = await response.json()
+        if (Array.isArray(data)) {
+          setRewards(data)
         }
         setStats({ totalUsers: 1250, activeSubmissions: 340, totalRedeemed: 285 })
       } catch (error) {
@@ -73,20 +51,30 @@ export default function RewardsContent() {
 
   const filtered = rewards.filter((reward) => reward.name.toLowerCase().includes(searchTerm.toLowerCase()))
 
-  const handleAddReward = (reward: Omit<Reward, "id">) => {
-    const newReward = { ...reward, id: Math.random().toString() }
-    const updated = [newReward, ...rewards]
-    setRewards(updated)
-    // Save to localStorage when reward is added
-    localStorage.setItem("admin_rewards", JSON.stringify(updated))
-    setShowAddModal(false)
+  const handleAddReward = async (reward: Omit<Reward, "id">) => {
+    try {
+      const response = await fetch("/api/admin/rewards", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(reward),
+      })
+      const newReward = await response.json()
+      if (newReward && newReward.id) {
+        setRewards([newReward, ...rewards])
+      }
+      setShowAddModal(false)
+    } catch (error) {
+      console.error("[v0] Failed to add reward:", error)
+    }
   }
 
-  const handleDelete = (id: string) => {
-    const updated = rewards.filter((r) => r.id !== id)
-    setRewards(updated)
-    // Save to localStorage when reward is deleted
-    localStorage.setItem("admin_rewards", JSON.stringify(updated))
+  const handleDelete = async (id: string) => {
+    try {
+      await fetch(`/api/admin/rewards/${id}`, { method: "DELETE" })
+      setRewards(rewards.filter((r) => r.id !== id))
+    } catch (error) {
+      console.error("[v0] Failed to delete reward:", error)
+    }
   }
 
   return (

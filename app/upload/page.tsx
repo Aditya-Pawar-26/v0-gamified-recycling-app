@@ -122,26 +122,26 @@ export default function UploadPage() {
   const [locationValidation, setLocationValidation] = useState<LocationValidation | null>(null)
   const [recyclingLocations, setRecyclingLocations] = useState<RecyclingLocation[]>([])
   const [captureMethod, setCaptureMethod] = useState<"gallery" | "gps" | null>(null)
+  const [adminLocations, setAdminLocations] = useState<RecyclingLocation[]>([])
 
-  const loadAdminLocations = () => {
-    try {
-      const stored = localStorage.getItem("admin_locations")
-      if (stored) {
-        const parsed = JSON.parse(stored)
-        if (Array.isArray(parsed)) {
-          return parsed.filter((loc: any) => loc.active !== false)
+  // Fetch locations from Supabase on mount
+  useEffect(() => {
+    const fetchLocations = async () => {
+      try {
+        const response = await fetch("/api/admin/locations")
+        const data = await response.json()
+        if (Array.isArray(data)) {
+          setAdminLocations(data.filter((loc: RecyclingLocation) => loc.active !== false))
         }
+      } catch (e) {
+        console.error("[v0] Failed to load admin locations:", e)
       }
-    } catch (e) {
-      console.error("[v0] Failed to load admin locations:", e)
     }
-    return []
-  }
+    fetchLocations()
+  }, [])
 
-  const validateLocationAgainstAdmin = (lat: number, lon: number) => {
-    const adminLocations = loadAdminLocations()
-    
-    for (const loc of adminLocations) {
+  const validateLocationAgainstAdmin = (lat: number, lon: number, locations: RecyclingLocation[]) => {
+    for (const loc of locations) {
       const distance = calculateDistance(lat, lon, loc.latitude, loc.longitude)
       const radius = loc.radius_meters || 100
       if (distance <= radius) {
@@ -156,9 +156,9 @@ export default function UploadPage() {
     }
     
     // Find nearest location for helpful message
-    let nearest = null
+    let nearest: RecyclingLocation | null = null
     let nearestDistance = Infinity
-    for (const loc of adminLocations) {
+    for (const loc of locations) {
       const distance = calculateDistance(lat, lon, loc.latitude, loc.longitude)
       if (distance < nearestDistance) {
         nearestDistance = distance
@@ -202,7 +202,7 @@ export default function UploadPage() {
           const { latitude, longitude, accuracy } = pos.coords
           
           // Validate against admin locations
-          const validation = validateLocationAgainstAdmin(latitude, longitude)
+          const validation = validateLocationAgainstAdmin(latitude, longitude, adminLocations)
           setLocationValidation(validation)
           
           resolve({
@@ -254,7 +254,7 @@ export default function UploadPage() {
         const { latitude, longitude, accuracy } = position.coords
 
         // Validate against admin-defined locations
-        const validation = validateLocationAgainstAdmin(latitude, longitude)
+        const validation = validateLocationAgainstAdmin(latitude, longitude, adminLocations)
         setLocationValidation(validation)
 
         setGpsLocation({
