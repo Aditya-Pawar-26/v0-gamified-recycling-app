@@ -33,12 +33,12 @@ export default function SignInPage() {
         return
       }
 
-      // Demo: Store session in localStorage - use email as ID for persistence
+      // Demo: Store session in localStorage
       localStorage.setItem(
         "user_session",
         JSON.stringify({
           email,
-          id: email,
+          id: `user_${Date.now()}`,
           created_at: new Date().toISOString(),
         }),
       )
@@ -63,7 +63,7 @@ export default function SignInPage() {
         "user_session",
         JSON.stringify({
           email: "demo@ecoquest.com",
-          id: "demo@ecoquest.com",
+          id: `user_${Date.now()}`,
           created_at: new Date().toISOString(),
         }),
       )
@@ -120,11 +120,7 @@ export default function SignInPage() {
               />
             </div>
 
-            <Button 
-              type="submit" 
-              disabled={isLoading} 
-              className="w-full h-10 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg transition-all"
-            >
+            <Button type="submit" disabled={isLoading} className="w-full">
               {isLoading ? "Signing in..." : "Sign In with Email"}
             </Button>
           </form>
@@ -140,7 +136,7 @@ export default function SignInPage() {
             onClick={handleDemoSignIn}
             disabled={isLoading}
             variant="outline"
-            className="w-full h-10 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-2 border-emerald-200 font-semibold rounded-lg"
+            className="w-full bg-green-50 hover:bg-green-100"
           >
             Try Demo Account
           </Button>

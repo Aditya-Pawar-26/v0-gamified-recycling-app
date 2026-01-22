@@ -48,7 +48,7 @@ export default function DashboardPage() {
   const [adminEvents, setAdminEvents] = useState<Event[]>([])
   const [adminRewards, setAdminRewards] = useState<Reward[]>([])
 
-  useEffect(() => {
+useEffect(() => {
     const fetchProfile = async () => {
       try {
         const userSession = localStorage.getItem("user_session")
@@ -66,25 +66,10 @@ export default function DashboardPage() {
         const userIsAdmin = adminEmails.includes(session.email || "")
         setIsAdmin(userIsAdmin)
 
-        // Fetch XP from Supabase (persistent storage)
-        let storedXP = 0
-        try {
-          const progressRes = await fetch(`/api/user/progress?email=${encodeURIComponent(session.email)}`)
-          const progressData = await progressRes.json()
-          if (progressData && progressData.xp !== undefined) {
-            storedXP = progressData.xp
-          }
-        } catch (err) {
-          console.error("[v0] Failed to fetch user progress from Supabase:", err)
-          // Fall back to localStorage if Supabase fails
-          const xpKey = `user_xp_${session.id}`
-          const localXPString = localStorage.getItem(xpKey)
-          if (localXPString) {
-            const localXP = Number.parseInt(localXPString, 10)
-            storedXP = Number.isNaN(localXP) ? 0 : localXP
-          }
-        }
-        setCurrentXP(storedXP)
+        const xpKey = `user_xp_${session.id}`
+        const storedXPString = localStorage.getItem(xpKey)
+        const storedXP = storedXPString ? Number.parseInt(storedXPString, 10) : 0
+        setCurrentXP(Number.isNaN(storedXP) ? 0 : storedXP)
 
         try {
           const eventsRes = await fetch("/api/user/events")

@@ -71,20 +71,6 @@ export default function OnboardingPage() {
         session.city = formData.city
         session.bio = formData.bio
         localStorage.setItem("user_session", JSON.stringify(session))
-
-        // Save profile to Supabase
-        await fetch("/api/user/progress", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            email: session.email,
-            full_name: formData.fullName,
-            city: formData.city,
-            bio: formData.bio,
-            xp: 0,
-            level: 1,
-          }),
-        })
       }
 
       router.push("/dashboard")
@@ -203,7 +189,7 @@ export default function OnboardingPage() {
               <Button
                 onClick={handlePrevious}
                 variant="outline"
-                className="flex-1 h-10 border-2 border-gray-300 bg-white text-gray-700 hover:bg-gray-100"
+                className="flex-1 h-10 border-2 border-gray-300 bg-transparent"
               >
                 Previous
               </Button>
@@ -215,7 +201,7 @@ export default function OnboardingPage() {
                 (currentStep === 0 && (!formData.fullName || !formData.city)) ||
                 (currentStep === 1 && !formData.bio)
               }
-              className="flex-1 h-10 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg transition-all"
+              className="flex-1 h-10 bg-primary hover:bg-green-700 text-white font-semibold"
             >
               {isLoading ? "Saving..." : currentStep === ONBOARDING_STEPS.length - 1 ? "Start Journey" : "Next"}
             </Button>

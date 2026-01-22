@@ -40,34 +40,21 @@ const RewardsPage = () => {
     const userSession = localStorage.getItem("user_session")
     if (userSession) {
       const session = JSON.parse(userSession)
-      
-      // Fetch from Supabase (persistent storage)
-      const fetchUserProgress = async () => {
-        try {
-          const progressRes = await fetch(`/api/user/progress?email=${encodeURIComponent(session.email)}`)
-          const progressData = await progressRes.json()
-          if (progressData) {
-            setUserXP(progressData.xp || 0)
-            setClaimedRewards(progressData.claimed_rewards || [])
-          }
-        } catch (err) {
-          console.error("[v0] Failed to fetch user progress:", err)
-          // Fall back to localStorage if Supabase fails
-          const xpKey = `user_xp_${session.id}`
-          const localXPString = localStorage.getItem(xpKey)
-          if (localXPString) {
-            const localXP = Number.parseInt(localXPString, 10)
-            setUserXP(Number.isNaN(localXP) ? 0 : localXP)
-          }
-        }
-      }
-      fetchUserProgress()
+      const currentUser = session.id || "demo_user"
+      const xpKey = `user_xp_${currentUser}`
+      const storedXPString = localStorage.getItem(xpKey)
+      const storedXP = storedXPString ? Number.parseInt(storedXPString, 10) : 0
+      setUserXP(Number.isNaN(storedXP) ? 0 : storedXP)
+
+      const claimedKey = `user_claimed_rewards_${currentUser}`
+      const storedClaimed = JSON.parse(localStorage.getItem(claimedKey) || "[]")
+      setClaimedRewards(storedClaimed)
     }
 
     fetchRewards()
   }, [])
 
-  const handleClaimReward = async (reward: any) => {
+  const handleClaimReward = (reward) => {
     if (userXP < reward.cost) return
 
     const newXP = userXP - reward.cost
@@ -76,29 +63,14 @@ const RewardsPage = () => {
     const userSession = localStorage.getItem("user_session")
     if (userSession) {
       const session = JSON.parse(userSession)
-      
-      // Save to localStorage
-      const xpKey = `user_xp_${session.id}`
-      localStorage.setItem(xpKey, String(newXP))
-      
-      try {
-        // Try to sync to Supabase
-        await fetch("/api/user/progress", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            email: session.email,
-            xp: newXP,
-          }),
-        })
+      const currentUser = session.id || "demo_user"
+      const xpKey = `user_xp_${currentUser}`
+      localStorage.setItem(xpKey, newXP.toString())
 
-        // Add to claimed rewards
-        const newClaimed = [...claimedRewards, reward.id]
-        setClaimedRewards(newClaimed)
-      } catch (error) {
-        console.error("[v0] Failed to sync reward claim:", error)
-        // Still successful - XP saved locally
-      }
+      const newClaimed = [...claimedRewards, reward]
+      setClaimedRewards(newClaimed)
+      const claimedKey = `user_claimed_rewards_${currentUser}`
+      localStorage.setItem(claimedKey, JSON.stringify(newClaimed))
     }
   }
 

@@ -28,34 +28,16 @@ import {
 import Link from "next/link"
 import type { RecyclingLocation } from "@/lib/utils/location-validator"
 
-const addXP = async (points: number) => {
+const addXP = (points: number) => {
   const userSession = localStorage.getItem("user_session")
   if (!userSession) return
   const session = JSON.parse(userSession)
-  
-  // Save to Supabase (primary persistent storage)
-  try {
-    const response = await fetch("/api/user/progress", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        email: session.email,
-        addXp: points,
-      }),
-    })
-    
-    if (!response.ok) {
-      throw new Error(`Failed to save XP: ${response.status}`)
-    }
-  } catch (error) {
-    console.error("[v0] Failed to save XP to Supabase:", error)
-    // Fall back to localStorage if Supabase fails
-    const xpKey = `user_xp_${session.id}`
-    const storedXPString = localStorage.getItem(xpKey)
-    const currentXP = storedXPString ? Number.parseInt(storedXPString, 10) : 0
-    const newXP = Number.isNaN(currentXP) ? points : currentXP + points
-    localStorage.setItem(xpKey, String(newXP))
-  }
+  const key = `user_xp_${session.id}`
+  const storedValue = localStorage.getItem(key)
+  const currentXP = storedValue ? Number.parseInt(storedValue, 10) : 0
+  const safeCurrentXP = Number.isNaN(currentXP) ? 0 : currentXP
+  const newXP = safeCurrentXP + points
+  localStorage.setItem(key, String(newXP))
 }
 
 interface DetectionResult {
@@ -454,10 +436,10 @@ export default function UploadPage() {
 
       if (!data.success) throw new Error("Submit failed")
 
-      // Wait for XP to be saved to Supabase
-      await addXP(topMaterial.points)
+      // ✅ XP UPDATE MUST BE CLIENT SIDE
+      addXP(topMaterial.points)
 
-      // 🔄 Force dashboard reload after XP is saved
+      // 🔄 Force dashboard reload
       window.location.href = "/dashboard"
     } catch (error) {
       console.error("Submit failed", error)

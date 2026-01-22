@@ -64,7 +64,7 @@ export default function LoginPage() {
         "user_session",
         JSON.stringify({
           email: "demo@ecoquest.com",
-          id: "demo@ecoquest.com",
+          id: `user_${Date.now()}`,
           created_at: new Date().toISOString(),
         }),
       )
@@ -124,7 +124,7 @@ export default function LoginPage() {
             <Button
               type="submit"
               disabled={isLoading}
-              className="w-full h-10 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg transition-all"
+              className="w-full h-10 bg-primary hover:bg-green-700 text-white font-semibold rounded-lg transition-all"
             >
               {isLoading ? "Signing in..." : "Sign In"}
             </Button>
@@ -142,7 +142,7 @@ export default function LoginPage() {
             onClick={handleGoogleLogin}
             disabled={isLoading}
             variant="outline"
-            className="w-full h-10 border-2 border-gray-300 text-gray-700 hover:bg-gray-50 font-semibold rounded-lg transition-all flex items-center justify-center gap-2 bg-white"
+            className="w-full h-10 border-2 border-gray-300 text-foreground hover:bg-gray-50 font-semibold rounded-lg transition-all flex items-center justify-center gap-2 bg-transparent"
           >
             <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
               <path
