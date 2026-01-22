@@ -67,8 +67,9 @@ useEffect(() => {
         setIsAdmin(userIsAdmin)
 
         const xpKey = `user_xp_${session.id}`
-        const storedXP = Number.parseInt(localStorage.getItem(xpKey) || "0")
-        setCurrentXP(storedXP)
+        const storedXPString = localStorage.getItem(xpKey)
+        const storedXP = storedXPString ? Number.parseInt(storedXPString, 10) : 0
+        setCurrentXP(Number.isNaN(storedXP) ? 0 : storedXP)
 
         try {
           const eventsRes = await fetch("/api/user/events")

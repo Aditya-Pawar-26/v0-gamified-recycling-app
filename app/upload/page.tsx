@@ -29,11 +29,15 @@ import Link from "next/link"
 import type { RecyclingLocation } from "@/lib/utils/location-validator"
 
 const addXP = (points: number) => {
-  const auth = JSON.parse(localStorage.getItem("supabase.auth.token") || "{}")
-  const userId = auth?.currentSession?.user?.id || "demo"
-  const key = `xp_${userId}`
-  const currentXP = Number(localStorage.getItem(key) || "0")
-  localStorage.setItem(key, String(currentXP + points))
+  const userSession = localStorage.getItem("user_session")
+  if (!userSession) return
+  const session = JSON.parse(userSession)
+  const key = `user_xp_${session.id}`
+  const storedValue = localStorage.getItem(key)
+  const currentXP = storedValue ? Number.parseInt(storedValue, 10) : 0
+  const safeCurrentXP = Number.isNaN(currentXP) ? 0 : currentXP
+  const newXP = safeCurrentXP + points
+  localStorage.setItem(key, String(newXP))
 }
 
 interface DetectionResult {
