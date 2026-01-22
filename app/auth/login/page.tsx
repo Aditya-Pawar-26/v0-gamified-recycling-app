@@ -64,7 +64,7 @@ export default function LoginPage() {
         "user_session",
         JSON.stringify({
           email: "demo@ecoquest.com",
-          id: `user_${Date.now()}`,
+          id: "demo@ecoquest.com",
           created_at: new Date().toISOString(),
         }),
       )

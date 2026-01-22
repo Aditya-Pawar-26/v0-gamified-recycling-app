@@ -22,9 +22,8 @@ export default function SignUpPage() {
     setError(null)
 
     try {
-      const userId = `user_${Date.now()}`
       const userSession = {
-        id: userId,
+        id: email,
         email,
         full_name: fullName,
       }
@@ -45,9 +44,8 @@ export default function SignUpPage() {
     
     try {
       // Demo: Create a Google demo account
-      const userId = `user_google_${Date.now()}`
       const userSession = {
-        id: userId,
+        id: "demo.google@ecoquest.com",
         email: "demo.google@ecoquest.com",
         full_name: "Demo User",
         provider: "google",

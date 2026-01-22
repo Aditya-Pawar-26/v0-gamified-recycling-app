@@ -66,25 +66,22 @@ export default function DashboardPage() {
         const userIsAdmin = adminEmails.includes(session.email || "")
         setIsAdmin(userIsAdmin)
 
-        // Fetch XP - check localStorage first, then Supabase
+        // Fetch XP from Supabase (persistent storage)
         let storedXP = 0
-        
-        // Check localStorage for current session XP
-        const xpKey = `user_xp_${session.id}`
-        const localXPString = localStorage.getItem(xpKey)
-        if (localXPString) {
-          const localXP = Number.parseInt(localXPString, 10)
-          storedXP = Number.isNaN(localXP) ? 0 : localXP
-        } else {
-          // Fall back to Supabase if no local XP
-          try {
-            const progressRes = await fetch(`/api/user/progress?email=${encodeURIComponent(session.email)}`)
-            const progressData = await progressRes.json()
-            if (progressData && progressData.xp !== undefined) {
-              storedXP = progressData.xp
-            }
-          } catch (err) {
-            console.error("[v0] Failed to fetch user progress:", err)
+        try {
+          const progressRes = await fetch(`/api/user/progress?email=${encodeURIComponent(session.email)}`)
+          const progressData = await progressRes.json()
+          if (progressData && progressData.xp !== undefined) {
+            storedXP = progressData.xp
+          }
+        } catch (err) {
+          console.error("[v0] Failed to fetch user progress from Supabase:", err)
+          // Fall back to localStorage if Supabase fails
+          const xpKey = `user_xp_${session.id}`
+          const localXPString = localStorage.getItem(xpKey)
+          if (localXPString) {
+            const localXP = Number.parseInt(localXPString, 10)
+            storedXP = Number.isNaN(localXP) ? 0 : localXP
           }
         }
         setCurrentXP(storedXP)

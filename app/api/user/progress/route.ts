@@ -117,14 +117,13 @@ export async function POST(request: NextRequest) {
           weekly_streak: weekly_streak || 0,
         })
         .select()
-        .single()
 
       if (error) {
         console.error("[v0] Profile create error:", error)
         return NextResponse.json({ error: error.message }, { status: 500 })
       }
 
-      return NextResponse.json(data)
+      return NextResponse.json(data && data.length > 0 ? data[0] : { email, xp: xp || 0, level: level || 1 })
     }
   } catch (error) {
     console.error("[v0] Progress update error:", error)
@@ -177,16 +176,30 @@ export async function PATCH(request: NextRequest) {
 
       return NextResponse.json(data && data.length > 0 ? data[0] : { xp: newXp, level: newLevel })
     } else {
-      // Profile doesn't exist yet - just return the calculated values
-      // The profile will be created during onboarding when user data is available
-      return NextResponse.json({
-        email,
-        xp: newXp,
-        level: newLevel,
-        total_waste_kg: 0,
-        weekly_streak: 0,
-        claimed_rewards: [],
-      })
+      // Create new profile with the XP
+      const { data, error } = await supabase
+        .from("profiles")
+        .insert({
+          email,
+          xp: newXp,
+          level: newLevel,
+        })
+        .select()
+
+      if (error) {
+        console.error("[v0] Profile create error:", error)
+        // If creation fails, still return the calculated values
+        return NextResponse.json({
+          email,
+          xp: newXp,
+          level: newLevel,
+          total_waste_kg: 0,
+          weekly_streak: 0,
+          claimed_rewards: [],
+        })
+      }
+
+      return NextResponse.json(data && data.length > 0 ? data[0] : { email, xp: newXp, level: newLevel })
     }
   } catch (error) {
     console.error("[v0] XP add error:", error)

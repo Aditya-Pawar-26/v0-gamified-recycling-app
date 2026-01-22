@@ -41,28 +41,27 @@ const RewardsPage = () => {
     if (userSession) {
       const session = JSON.parse(userSession)
       
-      // Check localStorage for current session XP first
-      const xpKey = `user_xp_${session.id}`
-      const localXPString = localStorage.getItem(xpKey)
-      if (localXPString) {
-        const localXP = Number.parseInt(localXPString, 10)
-        setUserXP(Number.isNaN(localXP) ? 0 : localXP)
-      } else {
-        // Fall back to Supabase if no local XP
-        const fetchUserProgress = async () => {
-          try {
-            const progressRes = await fetch(`/api/user/progress?email=${encodeURIComponent(session.email)}`)
-            const progressData = await progressRes.json()
-            if (progressData) {
-              setUserXP(progressData.xp || 0)
-              setClaimedRewards(progressData.claimed_rewards || [])
-            }
-          } catch (err) {
-            console.error("[v0] Failed to fetch user progress:", err)
+      // Fetch from Supabase (persistent storage)
+      const fetchUserProgress = async () => {
+        try {
+          const progressRes = await fetch(`/api/user/progress?email=${encodeURIComponent(session.email)}`)
+          const progressData = await progressRes.json()
+          if (progressData) {
+            setUserXP(progressData.xp || 0)
+            setClaimedRewards(progressData.claimed_rewards || [])
+          }
+        } catch (err) {
+          console.error("[v0] Failed to fetch user progress:", err)
+          // Fall back to localStorage if Supabase fails
+          const xpKey = `user_xp_${session.id}`
+          const localXPString = localStorage.getItem(xpKey)
+          if (localXPString) {
+            const localXP = Number.parseInt(localXPString, 10)
+            setUserXP(Number.isNaN(localXP) ? 0 : localXP)
           }
         }
-        fetchUserProgress()
       }
+      fetchUserProgress()
     }
 
     fetchRewards()

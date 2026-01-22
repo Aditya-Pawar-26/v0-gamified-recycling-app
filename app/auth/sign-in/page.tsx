@@ -33,12 +33,12 @@ export default function SignInPage() {
         return
       }
 
-      // Demo: Store session in localStorage
+      // Demo: Store session in localStorage - use email as ID for persistence
       localStorage.setItem(
         "user_session",
         JSON.stringify({
           email,
-          id: `user_${Date.now()}`,
+          id: email,
           created_at: new Date().toISOString(),
         }),
       )
@@ -63,7 +63,7 @@ export default function SignInPage() {
         "user_session",
         JSON.stringify({
           email: "demo@ecoquest.com",
-          id: `user_${Date.now()}`,
+          id: "demo@ecoquest.com",
           created_at: new Date().toISOString(),
         }),
       )

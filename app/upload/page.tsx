@@ -33,16 +33,9 @@ const addXP = async (points: number) => {
   if (!userSession) return
   const session = JSON.parse(userSession)
   
-  // Always save to localStorage as primary storage during session
-  const xpKey = `user_xp_${session.id}`
-  const storedXPString = localStorage.getItem(xpKey)
-  const currentXP = storedXPString ? Number.parseInt(storedXPString, 10) : 0
-  const newXP = Number.isNaN(currentXP) ? points : currentXP + points
-  localStorage.setItem(xpKey, String(newXP))
-  
-  // Try to sync to Supabase, but don't fail if it errors
+  // Save to Supabase (primary persistent storage)
   try {
-    await fetch("/api/user/progress", {
+    const response = await fetch("/api/user/progress", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -50,9 +43,18 @@ const addXP = async (points: number) => {
         addXp: points,
       }),
     })
+    
+    if (!response.ok) {
+      throw new Error(`Failed to save XP: ${response.status}`)
+    }
   } catch (error) {
-    console.error("[v0] Failed to sync XP to Supabase:", error)
-    // Still successful - XP saved locally
+    console.error("[v0] Failed to save XP to Supabase:", error)
+    // Fall back to localStorage if Supabase fails
+    const xpKey = `user_xp_${session.id}`
+    const storedXPString = localStorage.getItem(xpKey)
+    const currentXP = storedXPString ? Number.parseInt(storedXPString, 10) : 0
+    const newXP = Number.isNaN(currentXP) ? points : currentXP + points
+    localStorage.setItem(xpKey, String(newXP))
   }
 }
 
