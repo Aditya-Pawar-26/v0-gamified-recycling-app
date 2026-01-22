@@ -14,12 +14,31 @@ const RewardsPage = () => {
   const [claimedRewards, setClaimedRewards] = useState([])
 
   useEffect(() => {
-    const fetchRewards = async () => {
+    // Fetch rewards from admin_rewards localStorage (same source as admin panel)
+    const fetchRewards = () => {
       try {
-        const response = await fetch("/api/user/rewards")
-        const json = await response.json()
-        if (json.success) {
-          setRewards(json.data)
+        const stored = localStorage.getItem("admin_rewards")
+        if (stored) {
+          const adminRewards = JSON.parse(stored)
+          // Transform admin rewards to match the user rewards format
+          const transformedRewards = adminRewards.map((reward: any) => ({
+            id: reward.id,
+            name: reward.name,
+            description: reward.description,
+            cost: reward.points_required,
+            category: reward.sponsor || "Merchandise",
+            icon: reward.image_url || "🎁",
+            stock: reward.stock_count,
+          }))
+          setRewards(transformedRewards)
+        } else {
+          // Default rewards if no admin rewards exist
+          const defaultRewards = [
+            { id: "1", name: "Eco Bag", description: "Reusable shopping bag", cost: 50, category: "Merchandise", icon: "👜", stock: 25 },
+            { id: "2", name: "Water Bottle", description: "Sustainable water bottle", cost: 75, category: "Merchandise", icon: "💧", stock: 15 },
+            { id: "3", name: "Plant Seed Kit", description: "Grow your own plants", cost: 100, category: "Garden", icon: "🌱", stock: 8 },
+          ]
+          setRewards(defaultRewards)
         }
       } catch (error) {
         console.error("[v0] Failed to fetch rewards:", error)
@@ -31,8 +50,9 @@ const RewardsPage = () => {
       const session = JSON.parse(userSession)
       const currentUser = session.id || "demo_user"
       const xpKey = `user_xp_${currentUser}`
-      const storedXP = Number.parseInt(localStorage.getItem(xpKey) || "0")
-      setUserXP(storedXP)
+      const storedXPString = localStorage.getItem(xpKey)
+      const storedXP = storedXPString ? Number.parseInt(storedXPString, 10) : 0
+      setUserXP(Number.isNaN(storedXP) ? 0 : storedXP)
 
       const claimedKey = `user_claimed_rewards_${currentUser}`
       const storedClaimed = JSON.parse(localStorage.getItem(claimedKey) || "[]")

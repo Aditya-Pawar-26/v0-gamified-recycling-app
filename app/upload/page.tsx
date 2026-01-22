@@ -123,26 +123,103 @@ export default function UploadPage() {
   const [recyclingLocations, setRecyclingLocations] = useState<RecyclingLocation[]>([])
   const [captureMethod, setCaptureMethod] = useState<"gallery" | "gps" | null>(null)
 
+  const loadAdminLocations = () => {
+    try {
+      const stored = localStorage.getItem("admin_locations")
+      if (stored) {
+        const parsed = JSON.parse(stored)
+        if (Array.isArray(parsed)) {
+          return parsed.filter((loc: any) => loc.active !== false)
+        }
+      }
+    } catch (e) {
+      console.error("[v0] Failed to load admin locations:", e)
+    }
+    return []
+  }
+
+  const validateLocationAgainstAdmin = (lat: number, lon: number) => {
+    const adminLocations = loadAdminLocations()
+    
+    for (const loc of adminLocations) {
+      const distance = calculateDistance(lat, lon, loc.latitude, loc.longitude)
+      const radius = loc.radius_meters || 100
+      if (distance <= radius) {
+        return {
+          isValid: true,
+          locationName: loc.name,
+          locationId: loc.id,
+          distance: Math.round(distance),
+          message: `You are at ${loc.name} (${Math.round(distance)}m away)`
+        }
+      }
+    }
+    
+    // Find nearest location for helpful message
+    let nearest = null
+    let nearestDistance = Infinity
+    for (const loc of adminLocations) {
+      const distance = calculateDistance(lat, lon, loc.latitude, loc.longitude)
+      if (distance < nearestDistance) {
+        nearestDistance = distance
+        nearest = loc
+      }
+    }
+    
+    if (nearest) {
+      return {
+        isValid: false,
+        locationName: undefined,
+        locationId: undefined,
+        distance: Math.round(nearestDistance),
+        message: `Not at a valid recycling location. Nearest: ${nearest.name} (${Math.round(nearestDistance)}m away)`
+      }
+    }
+    
+    return {
+      isValid: false,
+      locationName: undefined,
+      locationId: undefined,
+      distance: undefined,
+      message: "No recycling locations configured. Contact admin to add locations."
+    }
+  }
+
   const requestGPS = (): Promise<GpsLocation | null> => {
     return new Promise((resolve) => {
       if (!navigator.geolocation) {
         console.warn("[GPS] Not supported")
+        setLocationValidation({
+          isValid: false,
+          message: "GPS not supported on this device"
+        })
         resolve(null)
         return
       }
 
       navigator.geolocation.getCurrentPosition(
         (pos) => {
-          console.log("[GPS] Permission granted", pos.coords)
+          const { latitude, longitude, accuracy } = pos.coords
+          
+          // Validate against admin locations
+          const validation = validateLocationAgainstAdmin(latitude, longitude)
+          setLocationValidation(validation)
+          
           resolve({
-            latitude: pos.coords.latitude,
-            longitude: pos.coords.longitude,
-            accuracy: pos.coords.accuracy,
-            isValidated: true,
+            latitude,
+            longitude,
+            accuracy,
+            locationId: validation.locationId,
+            locationName: validation.locationName,
+            isValidated: validation.isValid,
           })
         },
         (err) => {
           console.warn("[GPS] Permission denied", err.message)
+          setLocationValidation({
+            isValid: false,
+            message: "GPS permission denied. Location verification unavailable."
+          })
           resolve(null)
         },
         {
@@ -174,36 +251,23 @@ export default function UploadPage() {
 
     navigator.geolocation.getCurrentPosition(
       async (position) => {
-        console.log("[GPS] SUCCESS", position.coords) // 👈 ADD
         const { latitude, longitude, accuracy } = position.coords
 
-        const recyclingZones = [
-          { id: "zone-1", name: "Downtown Recycling Center", lat: 40.7128, lon: -74.006, radius: 100 },
-          { id: "zone-2", name: "Central Park Eco Hub", lat: 40.785, lon: -73.968, radius: 150 },
-          { id: "zone-3", name: "Riverside Green Point", lat: 40.716, lon: -73.96, radius: 80 },
-        ]
-
-        let validZone = null
-        for (const zone of recyclingZones) {
-          const distance = calculateDistance(latitude, longitude, zone.lat, zone.lon)
-          if (distance <= zone.radius) {
-            validZone = { ...zone, distance }
-            break
-          }
-        }
+        // Validate against admin-defined locations
+        const validation = validateLocationAgainstAdmin(latitude, longitude)
+        setLocationValidation(validation)
 
         setGpsLocation({
           latitude,
           longitude,
           accuracy,
-          locationId: validZone?.id,
-          locationName: validZone?.name,
-          isValidated: !!validZone,
+          locationId: validation.locationId,
+          locationName: validation.locationName,
+          isValidated: validation.isValid,
         })
 
         setStep("gps-capturing")
 
-        // ✅ CAMERA AFTER GPS PERMISSION
         if (isMobile) {
           cameraInputRef.current?.click()
         } else {
@@ -212,7 +276,12 @@ export default function UploadPage() {
       },
 
       async (error) => {
-        console.log("[GPS] ERROR", error.code, error.message) // 👈 ADD
+        console.warn("[GPS] Error:", error.message)
+        
+        setLocationValidation({
+          isValid: false,
+          message: "GPS permission denied. Location verification unavailable."
+        })
 
         setGpsLocation({
           latitude: 0,
@@ -223,7 +292,6 @@ export default function UploadPage() {
 
         setStep("gps-capturing")
 
-        // ✅ CAMERA STILL OPENS
         if (isMobile) {
           cameraInputRef.current?.click()
         } else {
@@ -546,25 +614,45 @@ export default function UploadPage() {
         {step === "gps-capturing" && (
           <div className="space-y-6">
             <div className="text-center space-y-3">
-              {locationValidation?.isValid && (
-                <Badge className="w-fit mx-auto gap-1 bg-green-100 text-green-800 border-0">
-                  <CheckCircle className="w-3 h-3" />
-                  <span className="text-xs font-semibold">Location Verified - {locationValidation?.locationName}</span>
-                </Badge>
-              )}
-              {gpsLocation && (
+              {/* GPS Status Badge */}
+              {gpsLocation && gpsLocation.accuracy > 0 && (
                 <Badge className="w-fit mx-auto gap-1 bg-blue-100 text-blue-800 border-0">
                   <MapPin className="w-3 h-3" />
                   <span className="text-xs font-semibold">
-                    GPS Connected ({gpsLocation?.accuracy.toFixed(1)}m accuracy)
+                    GPS Connected ({gpsLocation.accuracy.toFixed(1)}m accuracy)
                   </span>
                 </Badge>
               )}
-              {!locationValidation?.isValid && (
-                <Card className="p-4 bg-red-50 border-red-200">
-                  <p className="text-sm text-red-800">{locationValidation?.message}</p>
+              
+              {/* Location Validation Status */}
+              {locationValidation?.isValid ? (
+                <Card className="p-4 bg-green-50 border-green-200">
+                  <div className="flex items-center justify-center gap-2">
+                    <CheckCircle className="w-5 h-5 text-green-600" />
+                    <p className="text-sm font-medium text-green-800">
+                      Location Verified: {locationValidation.locationName}
+                    </p>
+                  </div>
+                  {locationValidation.distance !== undefined && (
+                    <p className="text-xs text-green-600 mt-1">
+                      You are {locationValidation.distance}m from the center
+                    </p>
+                  )}
                 </Card>
-              )}
+              ) : locationValidation ? (
+                <Card className="p-4 bg-amber-50 border-amber-200">
+                  <div className="flex items-center justify-center gap-2">
+                    <MapPin className="w-5 h-5 text-amber-600" />
+                    <p className="text-sm font-medium text-amber-800">
+                      {locationValidation.message}
+                    </p>
+                  </div>
+                </Card>
+              ) : gpsLocation === null ? (
+                <Card className="p-4 bg-gray-50 border-gray-200">
+                  <p className="text-sm text-gray-600">GPS not available - location verification skipped</p>
+                </Card>
+              ) : null}
               <h2 className="text-2xl font-bold text-foreground">Position Camera</h2>
               <p className="text-sm text-muted-foreground">Frame the waste item clearly</p>
             </div>
