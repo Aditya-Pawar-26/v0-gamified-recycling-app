@@ -120,7 +120,11 @@ export default function SignInPage() {
               />
             </div>
 
-            <Button type="submit" disabled={isLoading} className="w-full">
+            <Button 
+              type="submit" 
+              disabled={isLoading} 
+              className="w-full h-10 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg transition-all"
+            >
               {isLoading ? "Signing in..." : "Sign In with Email"}
             </Button>
           </form>
@@ -136,7 +140,7 @@ export default function SignInPage() {
             onClick={handleDemoSignIn}
             disabled={isLoading}
             variant="outline"
-            className="w-full bg-green-50 hover:bg-green-100"
+            className="w-full h-10 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-2 border-emerald-200 font-semibold rounded-lg"
           >
             Try Demo Account
           </Button>

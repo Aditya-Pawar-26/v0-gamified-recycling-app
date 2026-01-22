@@ -40,21 +40,27 @@ const RewardsPage = () => {
     const userSession = localStorage.getItem("user_session")
     if (userSession) {
       const session = JSON.parse(userSession)
-      const currentUser = session.id || "demo_user"
-      const xpKey = `user_xp_${currentUser}`
-      const storedXPString = localStorage.getItem(xpKey)
-      const storedXP = storedXPString ? Number.parseInt(storedXPString, 10) : 0
-      setUserXP(Number.isNaN(storedXP) ? 0 : storedXP)
-
-      const claimedKey = `user_claimed_rewards_${currentUser}`
-      const storedClaimed = JSON.parse(localStorage.getItem(claimedKey) || "[]")
-      setClaimedRewards(storedClaimed)
+      
+      // Fetch XP and claimed rewards from Supabase
+      const fetchUserProgress = async () => {
+        try {
+          const progressRes = await fetch(`/api/user/progress?email=${encodeURIComponent(session.email)}`)
+          const progressData = await progressRes.json()
+          if (progressData) {
+            setUserXP(progressData.xp || 0)
+            setClaimedRewards(progressData.claimed_rewards || [])
+          }
+        } catch (err) {
+          console.error("[v0] Failed to fetch user progress:", err)
+        }
+      }
+      fetchUserProgress()
     }
 
     fetchRewards()
   }, [])
 
-  const handleClaimReward = (reward) => {
+  const handleClaimReward = async (reward: any) => {
     if (userXP < reward.cost) return
 
     const newXP = userXP - reward.cost
@@ -63,14 +69,24 @@ const RewardsPage = () => {
     const userSession = localStorage.getItem("user_session")
     if (userSession) {
       const session = JSON.parse(userSession)
-      const currentUser = session.id || "demo_user"
-      const xpKey = `user_xp_${currentUser}`
-      localStorage.setItem(xpKey, newXP.toString())
+      
+      try {
+        // Update XP in Supabase (subtract the cost)
+        await fetch("/api/user/progress", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: session.email,
+            xp: newXP,
+          }),
+        })
 
-      const newClaimed = [...claimedRewards, reward]
-      setClaimedRewards(newClaimed)
-      const claimedKey = `user_claimed_rewards_${currentUser}`
-      localStorage.setItem(claimedKey, JSON.stringify(newClaimed))
+        // Add to claimed rewards
+        const newClaimed = [...claimedRewards, reward.id]
+        setClaimedRewards(newClaimed)
+      } catch (error) {
+        console.error("[v0] Failed to claim reward:", error)
+      }
     }
   }
 

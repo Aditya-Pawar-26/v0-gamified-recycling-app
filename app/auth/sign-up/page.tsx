@@ -40,7 +40,28 @@ export default function SignUpPage() {
   }
 
   const handleGoogleSignUp = async () => {
-    setError("Google sign-in is not available in demo mode. Please use email sign-up.")
+    setIsLoading(true)
+    setError(null)
+    
+    try {
+      // Demo: Create a Google demo account
+      const userId = `user_google_${Date.now()}`
+      const userSession = {
+        id: userId,
+        email: "demo.google@ecoquest.com",
+        full_name: "Demo User",
+        provider: "google",
+      }
+      localStorage.setItem("user_session", JSON.stringify(userSession))
+      
+      await new Promise((resolve) => setTimeout(resolve, 500))
+      router.push("/auth/onboarding")
+    } catch (err) {
+      setError("An error occurred. Please try again.")
+      console.error(err)
+    } finally {
+      setIsLoading(false)
+    }
   }
 
   return (
@@ -98,7 +119,11 @@ export default function SignUpPage() {
               />
             </div>
 
-            <Button type="submit" disabled={isLoading} className="w-full">
+            <Button 
+              type="submit" 
+              disabled={isLoading} 
+              className="w-full h-10 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg transition-all"
+            >
               {isLoading ? "Creating account..." : "Sign Up with Email"}
             </Button>
           </form>
@@ -115,7 +140,7 @@ export default function SignUpPage() {
             onClick={handleGoogleSignUp}
             disabled={isLoading}
             variant="outline"
-            className="w-full flex items-center justify-center gap-2 bg-transparent"
+            className="w-full h-10 flex items-center justify-center gap-2 bg-white border-2 border-gray-300 text-gray-700 hover:bg-gray-50 font-semibold rounded-lg"
           >
             <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
               <path

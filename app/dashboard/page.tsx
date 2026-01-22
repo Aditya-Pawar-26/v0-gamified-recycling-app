@@ -66,10 +66,18 @@ useEffect(() => {
         const userIsAdmin = adminEmails.includes(session.email || "")
         setIsAdmin(userIsAdmin)
 
-        const xpKey = `user_xp_${session.id}`
-        const storedXPString = localStorage.getItem(xpKey)
-        const storedXP = storedXPString ? Number.parseInt(storedXPString, 10) : 0
-        setCurrentXP(Number.isNaN(storedXP) ? 0 : storedXP)
+        // Fetch XP and progress from Supabase
+        let storedXP = 0
+        try {
+          const progressRes = await fetch(`/api/user/progress?email=${encodeURIComponent(session.email)}`)
+          const progressData = await progressRes.json()
+          if (progressData && progressData.xp !== undefined) {
+            storedXP = progressData.xp
+          }
+        } catch (err) {
+          console.error("[v0] Failed to fetch user progress:", err)
+        }
+        setCurrentXP(storedXP)
 
         try {
           const eventsRes = await fetch("/api/user/events")

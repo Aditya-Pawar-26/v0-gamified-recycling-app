@@ -28,16 +28,24 @@ import {
 import Link from "next/link"
 import type { RecyclingLocation } from "@/lib/utils/location-validator"
 
-const addXP = (points: number) => {
+const addXP = async (points: number) => {
   const userSession = localStorage.getItem("user_session")
   if (!userSession) return
   const session = JSON.parse(userSession)
-  const key = `user_xp_${session.id}`
-  const storedValue = localStorage.getItem(key)
-  const currentXP = storedValue ? Number.parseInt(storedValue, 10) : 0
-  const safeCurrentXP = Number.isNaN(currentXP) ? 0 : currentXP
-  const newXP = safeCurrentXP + points
-  localStorage.setItem(key, String(newXP))
+  
+  try {
+    // Save XP to Supabase
+    await fetch("/api/user/progress", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: session.email,
+        addXp: points,
+      }),
+    })
+  } catch (error) {
+    console.error("[v0] Failed to save XP:", error)
+  }
 }
 
 interface DetectionResult {
