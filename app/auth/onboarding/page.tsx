@@ -201,7 +201,7 @@ export default function OnboardingPage() {
                 (currentStep === 0 && (!formData.fullName || !formData.city)) ||
                 (currentStep === 1 && !formData.bio)
               }
-              className="flex-1 h-10 bg-primary hover:bg-green-700 text-white font-semibold"
+              className="flex-1 h-10 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg transition-all"
             >
               {isLoading ? "Saving..." : currentStep === ONBOARDING_STEPS.length - 1 ? "Start Journey" : "Next"}
             </Button>

@@ -124,7 +124,7 @@ export default function LoginPage() {
             <Button
               type="submit"
               disabled={isLoading}
-              className="w-full h-10 bg-primary hover:bg-green-700 text-white font-semibold rounded-lg transition-all"
+              className="w-full h-10 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg transition-all"
             >
               {isLoading ? "Signing in..." : "Sign In"}
             </Button>

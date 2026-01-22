@@ -98,7 +98,11 @@ export default function SignUpPage() {
               />
             </div>
 
-            <Button type="submit" disabled={isLoading} className="w-full">
+            <Button 
+              type="submit" 
+              disabled={isLoading} 
+              className="w-full h-10 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg transition-all"
+            >
               {isLoading ? "Creating account..." : "Sign Up with Email"}
             </Button>
           </form>
