@@ -1,4 +1,5 @@
 "use client"
+
 import { useState, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -26,6 +27,14 @@ import {
 } from "lucide-react"
 import Link from "next/link"
 import type { RecyclingLocation } from "@/lib/utils/location-validator"
+
+const addXP = (points: number) => {
+  const auth = JSON.parse(localStorage.getItem("supabase.auth.token") || "{}")
+  const userId = auth?.currentSession?.user?.id || "demo"
+  const key = `xp_${userId}`
+  const currentXP = Number(localStorage.getItem(key) || "0")
+  localStorage.setItem(key, String(currentXP + points))
+}
 
 interface DetectionResult {
   material: string
@@ -111,240 +120,231 @@ export default function UploadPage() {
   const [captureMethod, setCaptureMethod] = useState<"gallery" | "gps" | null>(null)
 
   const requestGPS = (): Promise<GpsLocation | null> => {
-  return new Promise((resolve) => {
+    return new Promise((resolve) => {
+      if (!navigator.geolocation) {
+        console.warn("[GPS] Not supported")
+        resolve(null)
+        return
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          console.log("[GPS] Permission granted", pos.coords)
+          resolve({
+            latitude: pos.coords.latitude,
+            longitude: pos.coords.longitude,
+            accuracy: pos.coords.accuracy,
+            isValidated: true,
+          })
+        },
+        (err) => {
+          console.warn("[GPS] Permission denied", err.message)
+          resolve(null)
+        },
+        {
+          enableHighAccuracy: true,
+          timeout: 10000,
+          maximumAge: 0,
+        }
+      )
+    })
+  }
+
+  const captureGpsLocation = async () => {
+    console.log("[GPS] Button clicked") // 👈 ADD THIS
+
+    setStep("gps-validating")
+    setCaptureMethod("gps")
+
     if (!navigator.geolocation) {
       console.warn("[GPS] Not supported")
-      resolve(null)
+
+      setStep("gps-capturing")
+      if (isMobile) {
+        cameraInputRef.current?.click()
+      } else {
+        await startCameraCapture()
+      }
       return
     }
 
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        console.log("[GPS] Permission granted", pos.coords)
-        resolve({
-          latitude: pos.coords.latitude,
-          longitude: pos.coords.longitude,
-          accuracy: pos.coords.accuracy,
-          isValidated: true,
+      async (position) => {
+        console.log("[GPS] SUCCESS", position.coords) // 👈 ADD
+        const { latitude, longitude, accuracy } = position.coords
+
+        const recyclingZones = [
+          { id: "zone-1", name: "Downtown Recycling Center", lat: 40.7128, lon: -74.006, radius: 100 },
+          { id: "zone-2", name: "Central Park Eco Hub", lat: 40.785, lon: -73.968, radius: 150 },
+          { id: "zone-3", name: "Riverside Green Point", lat: 40.716, lon: -73.96, radius: 80 },
+        ]
+
+        let validZone = null
+        for (const zone of recyclingZones) {
+          const distance = calculateDistance(latitude, longitude, zone.lat, zone.lon)
+          if (distance <= zone.radius) {
+            validZone = { ...zone, distance }
+            break
+          }
+        }
+
+        setGpsLocation({
+          latitude,
+          longitude,
+          accuracy,
+          locationId: validZone?.id,
+          locationName: validZone?.name,
+          isValidated: !!validZone,
         })
+
+        setStep("gps-capturing")
+
+        // ✅ CAMERA AFTER GPS PERMISSION
+        if (isMobile) {
+          cameraInputRef.current?.click()
+        } else {
+          await startCameraCapture()
+        }
       },
-      (err) => {
-        console.warn("[GPS] Permission denied", err.message)
-        resolve(null)
+
+      async (error) => {
+        console.log("[GPS] ERROR", error.code, error.message) // 👈 ADD
+
+        setGpsLocation({
+          latitude: 0,
+          longitude: 0,
+          accuracy: 0,
+          isValidated: false,
+        })
+
+        setStep("gps-capturing")
+
+        // ✅ CAMERA STILL OPENS
+        if (isMobile) {
+          cameraInputRef.current?.click()
+        } else {
+          await startCameraCapture()
+        }
       },
+
       {
         enableHighAccuracy: true,
         timeout: 10000,
         maximumAge: 0,
       }
     )
-  })
-}
-
-
- const captureGpsLocation = async () => {
-    console.log("[GPS] Button clicked") // 👈 ADD THIS
-
-  setStep("gps-validating")
-  setCaptureMethod("gps")
-
-  if (!navigator.geolocation) {
-    console.warn("[GPS] Not supported")
-
-    setStep("gps-capturing")
-    if (isMobile) {
-      cameraInputRef.current?.click()
-    } else {
-      await startCameraCapture()
-    }
-    return
   }
-
-  navigator.geolocation.getCurrentPosition(
-    async (position) => {
-       console.log("[GPS] SUCCESS", position.coords) // 👈 ADD
-      const { latitude, longitude, accuracy } = position.coords
-
-      const recyclingZones = [
-        { id: "zone-1", name: "Downtown Recycling Center", lat: 40.7128, lon: -74.006, radius: 100 },
-        { id: "zone-2", name: "Central Park Eco Hub", lat: 40.785, lon: -73.968, radius: 150 },
-        { id: "zone-3", name: "Riverside Green Point", lat: 40.716, lon: -73.96, radius: 80 },
-      ]
-
-      let validZone = null
-      for (const zone of recyclingZones) {
-        const distance = calculateDistance(latitude, longitude, zone.lat, zone.lon)
-        if (distance <= zone.radius) {
-          validZone = { ...zone, distance }
-          break
-        }
-      }
-
-      setGpsLocation({
-        latitude,
-        longitude,
-        accuracy,
-        locationId: validZone?.id,
-        locationName: validZone?.name,
-        isValidated: !!validZone,
-      })
-
-      setStep("gps-capturing")
-
-      // ✅ CAMERA AFTER GPS PERMISSION
-      if (isMobile) {
-        cameraInputRef.current?.click()
-      } else {
-        await startCameraCapture()
-      }
-    },
-
-    async (error) => {
-      console.log("[GPS] ERROR", error.code, error.message) // 👈 ADD
-
-      setGpsLocation({
-        latitude: 0,
-        longitude: 0,
-        accuracy: 0,
-        isValidated: false,
-      })
-
-      setStep("gps-capturing")
-
-      // ✅ CAMERA STILL OPENS
-      if (isMobile) {
-        cameraInputRef.current?.click()
-      } else {
-        await startCameraCapture()
-      }
-    },
-
-    {
-      enableHighAccuracy: true,
-      timeout: 10000,
-      maximumAge: 0,
-    }
-  )
-}
-
-
-
 
   const startCameraCapture = async () => {
-  if (typeof window === "undefined") return
+    if (typeof window === "undefined") return
 
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    console.error("Camera API not available")
-    setGpsError("Camera not supported on this device/browser")
-    return
-  }
-
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: "environment" } },
-      audio: false,
-    })
-
-    if (videoRef.current) {
-      videoRef.current.srcObject = stream
-      await videoRef.current.play()
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      console.error("Camera API not available")
+      setGpsError("Camera not supported on this device/browser")
+      return
     }
-  } catch (err: any) {
-    console.error("Camera access error:", err)
-    setGpsError("Camera permission denied or unavailable")
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" } },
+        audio: false,
+      })
+
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream
+        await videoRef.current.play()
+      }
+    } catch (err: any) {
+      console.error("Camera access error:", err)
+      setGpsError("Camera permission denied or unavailable")
+    }
   }
-}
-
-
 
   const capturePhoto = async () => {
-  if (videoRef.current && canvasRef.current) {
-    const context = canvasRef.current.getContext("2d")
-    if (!context) return
+    if (videoRef.current && canvasRef.current) {
+      const context = canvasRef.current.getContext("2d")
+      if (!context) return
 
-    canvasRef.current.width = videoRef.current.videoWidth
-    canvasRef.current.height = videoRef.current.videoHeight
-    context.drawImage(videoRef.current, 0, 0)
+      canvasRef.current.width = videoRef.current.videoWidth
+      canvasRef.current.height = videoRef.current.videoHeight
+      context.drawImage(videoRef.current, 0, 0)
 
-    // Convert canvas → Blob → File
-    canvasRef.current.toBlob(async (blob) => {
-      if (!blob) return
+      // Convert canvas → Blob → File
+      canvasRef.current.toBlob(async (blob) => {
+        if (!blob) return
 
-      const file = new File([blob], "capture.jpg", { type: "image/jpeg" })
-      setUploadedImage(URL.createObjectURL(file))
+        const file = new File([blob], "capture.jpg", { type: "image/jpeg" })
+        setUploadedImage(URL.createObjectURL(file))
 
-      const stream = videoRef.current?.srcObject as MediaStream
-      stream?.getTracks().forEach((track) => track.stop())
+        const stream = videoRef.current?.srcObject as MediaStream
+        stream?.getTracks().forEach((track) => track.stop())
 
-      try {
-        setStep("detecting")
-        await classifyWithML(file)
-        setStep("result")
-      } catch (err) {
-        console.error("[ML] Camera classification failed")
-        setStep("upload")
-      }
-    }, "image/jpeg")
+        try {
+          setStep("detecting")
+          await classifyWithML(file)
+          setStep("result")
+        } catch (err) {
+          console.error("[ML] Camera classification failed")
+          setStep("upload")
+        }
+      }, "image/jpeg")
+    }
   }
-}
-
 
   const classifyWithML = async (file: File) => {
-  setIsAnalyzing(true)
+    setIsAnalyzing(true)
 
-  try {
-    console.log("[ML] 🤖 Sending image to backend")
+    try {
+      console.log("[ML] 🤖 Sending image to backend")
 
-    const formData = new FormData()
-    formData.append("image", file)
+      const formData = new FormData()
+      formData.append("image", file)
 
-    const response = await fetch("/api/classify-waste", {
-      method: "POST",
-      body: formData,
-    })
+      const response = await fetch("/api/classify-waste", {
+        method: "POST",
+        body: formData,
+      })
 
-    if (!response.ok) {
-      const errorText = await response.text()
-      throw new Error(errorText)
+      if (!response.ok) {
+        const errorText = await response.text()
+        throw new Error(errorText)
+      }
+
+      const data = await response.json()
+      console.log("[ML] ✅ Response:", data)
+
+      // ML server returns: { top, all }
+      const formattedResults = data.all.map((item: any) => ({
+        material: item.material,
+        confidence: item.confidence,
+        points: Math.round(item.confidence * 20),
+      }))
+
+      setDetectionResults(formattedResults)
+      setTopMaterial(formattedResults[0])
+    } catch (error: any) {
+      console.error("[ML] ❌ Classification failed:", error.message)
+      setDetectionResults([])
+      setTopMaterial(null)
+      throw error
+    } finally {
+      setIsAnalyzing(false)
     }
-
-    const data = await response.json()
-    console.log("[ML] ✅ Response:", data)
-
-    // ML server returns: { top, all }
-    const formattedResults = data.all.map((item: any) => ({
-      material: item.material,
-      confidence: item.confidence,
-      points: Math.round(item.confidence * 20),
-    }))
-
-    setDetectionResults(formattedResults)
-    setTopMaterial(formattedResults[0])
-  } catch (error: any) {
-    console.error("[ML] ❌ Classification failed:", error.message)
-    setDetectionResults([])
-    setTopMaterial(null)
-    throw error
-  } finally {
-    setIsAnalyzing(false)
   }
-}
-
 
   const handleGalleryUpload = async (file: File) => {
-  setCaptureMethod("gallery")
-  setIsAnalyzing(true)
-  setStep("detecting")
+    setCaptureMethod("gallery")
+    setIsAnalyzing(true)
+    setStep("detecting")
 
-  try {
-    await classifyWithML(file)
-    setStep("result")
-  } catch (error) {
-    console.error("[ML] Gallery classification failed")
-    setStep("upload")
+    try {
+      await classifyWithML(file)
+      setStep("result")
+    } catch (error) {
+      console.error("[ML] Gallery classification failed")
+      setStep("upload")
+    }
   }
-}
-
 
   const handleConfirmAndEarnXP = async () => {
     if (!topMaterial) return
@@ -357,40 +357,26 @@ export default function UploadPage() {
           material: topMaterial.material,
           confidence: topMaterial.confidence,
           points: topMaterial.points,
-          imageUrl: uploadedImage?.substring(0, 100) || "local-image",
-          gpsLocation: gpsLocation
-            ? {
-                latitude: gpsLocation.latitude,
-                longitude: gpsLocation.longitude,
-                accuracy: gpsLocation.accuracy,
-                locationId: gpsLocation.locationId,
-                locationName: gpsLocation.locationName,
-                isValidated: gpsLocation.isValidated,
-              }
-            : null,
         }),
       })
 
-      if (!response.ok) {
-        const errorData = await response.json()
-        console.error("[v0] Submission failed:", errorData)
-        return
-      }
-
       const data = await response.json()
-      if (data.success) {
-        setTimeout(() => {
-          window.location.href = "/dashboard"
-        }, 1500)
-      }
+
+      if (!data.success) throw new Error("Submit failed")
+
+      // ✅ XP UPDATE MUST BE CLIENT SIDE
+      addXP(topMaterial.points)
+
+      // 🔄 Force dashboard reload
+      window.location.href = "/dashboard"
     } catch (error) {
-      console.error("[v0] Error submitting:", error)
+      console.error("Submit failed", error)
     }
   }
-  const isMobile =
-  typeof window !== "undefined" &&
-  /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
 
+  const isMobile =
+    typeof window !== "undefined" &&
+    /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-green-50 to-teal-50">
@@ -440,32 +426,28 @@ export default function UploadPage() {
             </button>
 
             <button
-  onClick={async () => {
-    setCaptureMethod("gps")
-    setStep("gps-validating")
+              onClick={async () => {
+                setCaptureMethod("gps")
+                setStep("gps-validating")
 
-    // ✅ GPS permission popup happens here
-    const gps = await requestGPS()
+                const gps = await requestGPS()
 
-    if (gps) {
-      setGpsLocation(gps)
-    } else {
-      setGpsLocation(null)
-    }
+                if (gps) {
+                  setGpsLocation(gps)
+                } else {
+                  setGpsLocation(null)
+                }
 
-    // ✅ camera always opens (GPS never blocks)
-    setStep("gps-capturing")
+                setStep("gps-capturing")
 
-    if (isMobile) {
-      cameraInputRef.current?.click()
-    } else {
-      await startCameraCapture()
-    }
-  }}
->
-
-
-
+                if (isMobile) {
+                  cameraInputRef.current?.click()
+                } else {
+                  await startCameraCapture()
+                }
+              }}
+              className="w-full p-8 rounded-2xl border-2 border-blue-300 bg-white hover:bg-blue-50 transition-all duration-300 transform hover:scale-105 shadow-md"
+            >
               <div className="flex flex-col items-center gap-3">
                 <div className="w-16 h-16 rounded-full bg-gradient-to-br from-blue-100 to-cyan-100 flex items-center justify-center">
                   <Camera className="w-8 h-8 text-blue-600" />
@@ -524,20 +506,19 @@ export default function UploadPage() {
               className="hidden"
             />
             <input
-  ref={cameraInputRef}
-  type="file"
-  accept="image/*"
-  capture="environment"
-  className="hidden"
-  onChange={(event) => {
-    const file = event.target.files?.[0]
-    if (file) {
-      setCaptureMethod("gps")
-      handleGalleryUpload(file)
-    }
-  }}
-/>
-
+              ref={cameraInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="hidden"
+              onChange={(event) => {
+                const file = event.target.files?.[0]
+                if (file) {
+                  setCaptureMethod("gps")
+                  handleGalleryUpload(file)
+                }
+              }}
+            />
           </div>
         )}
 

@@ -48,11 +48,10 @@ export default function DashboardPage() {
   const [adminEvents, setAdminEvents] = useState<Event[]>([])
   const [adminRewards, setAdminRewards] = useState<Reward[]>([])
 
-  useEffect(() => {
+useEffect(() => {
     const fetchProfile = async () => {
       try {
         const userSession = localStorage.getItem("user_session")
-
         if (!userSession) {
           router.push("/auth/login")
           return

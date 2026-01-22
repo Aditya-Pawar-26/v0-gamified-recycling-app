@@ -3,7 +3,7 @@
 import { useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Menu, X, BarChart3, Users, CheckCircle2, Gift, Calendar, MessageSquare, Settings } from "lucide-react"
+import { Menu, X, BarChart3, Users, CheckCircle2, Gift, Calendar, MessageSquare, Settings, Home } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
 const navItems = [
@@ -52,6 +52,14 @@ export function MobileNav() {
               </Link>
             )
           })}
+          <div className="pt-2 border-t border-slate-800">
+            <Link href="/dashboard" onClick={() => setIsOpen(false)}>
+              <div className="flex items-center gap-3 px-4 py-3 rounded-lg transition-colors text-emerald-400 hover:bg-emerald-500/10">
+                <Home size={20} />
+                <span>Back to App</span>
+              </div>
+            </Link>
+          </div>
         </nav>
       )}
     </div>

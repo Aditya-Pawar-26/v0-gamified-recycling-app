@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { BarChart3, Users, CheckCircle2, Gift, Calendar, MessageSquare, Settings, LogOut, MapPin } from "lucide-react"
+import { BarChart3, Users, CheckCircle2, Gift, Calendar, MessageSquare, Settings, LogOut, MapPin, Home } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
 const navItems = [
@@ -53,7 +53,16 @@ export function Sidebar() {
         })}
       </nav>
 
-      <div className="p-4 border-t border-slate-800">
+      <div className="p-4 border-t border-slate-800 space-y-2">
+        <Link href="/dashboard">
+          <Button
+            variant="ghost"
+            className="w-full justify-start gap-3 text-emerald-400 hover:bg-emerald-500/10 hover:text-emerald-300"
+          >
+            <Home size={20} />
+            Back to App
+          </Button>
+        </Link>
         <Button
           onClick={handleLogout}
           variant="ghost"
