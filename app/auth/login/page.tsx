@@ -142,7 +142,7 @@ export default function LoginPage() {
             onClick={handleGoogleLogin}
             disabled={isLoading}
             variant="outline"
-            className="w-full h-10 border-2 border-gray-300 text-foreground hover:bg-gray-50 font-semibold rounded-lg transition-all flex items-center justify-center gap-2 bg-transparent"
+            className="w-full h-10 border-2 border-gray-300 text-gray-700 hover:bg-gray-50 font-semibold rounded-lg transition-all flex items-center justify-center gap-2 bg-white"
           >
             <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
               <path
